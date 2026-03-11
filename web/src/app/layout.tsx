@@ -27,7 +27,7 @@ export default function RootLayout({
               - bg-slate-50: A very subtle off-white background to make images pop out more than standard white.
               - text-slate-900: Deep slate text for high contrast without the harshness of pure black.
             */}
-            <body className={`${inter.className} min-h-screen bg-slate-50 text-slate-900 flex flex-col`}>
+            <body className={`${inter.className} min-h-screen bg-slate-50 text-slate-900 flex flex-col`} suppressHydrationWarning>
                 
                 {/* The <main> tag acts as the primary content wrapper. 
                   flex-grow pushes the footer (when added later) to the bottom of the screen.
