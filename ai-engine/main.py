@@ -42,3 +42,7 @@ async def root():
 # --- الأسطر الجديدة التي يجب إضافتها في نهاية الملف ---
 from routes import biometrics
 app.include_router(biometrics.router)
+
+
+from routes import tryon
+app.include_router(tryon.router)
