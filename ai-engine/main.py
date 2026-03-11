@@ -29,3 +29,16 @@ async def root():
 
 # ملاحظة: سنقوم في الملفات القادمة بإنشاء مسارات (Routes) 
 # لتحليل قياسات الجسم (MediaPipe) وتوليد الصور (Nano Banana 2) وربطها هنا.
+
+
+@app.get("/")
+async def root():
+    return {
+        "status": "online", 
+        "message": "Dress Room AI Engine is running perfectly",
+        "system": "FastAPI"
+    }
+
+# --- الأسطر الجديدة التي يجب إضافتها في نهاية الملف ---
+from routes import biometrics
+app.include_router(biometrics.router)
