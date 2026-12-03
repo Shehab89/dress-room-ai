@@ -8,16 +8,16 @@ import { useStore } from "@/lib/store";
 import { BrandLogo } from "@/components/brand-logo";
 import { LangToggle } from "@/components/lang-toggle";
 import { SiteFooter } from "@/components/site-footer";
-import { GarmentArt } from "@/components/garment-art";
+import { ItemVisual } from "@/components/item-visual";
 import { buttonClass } from "@/components/ui-kit";
 import type { Item } from "@/lib/wardrobe";
 
-type Art = Pick<Item, "category" | "color" | "longSleeves" | "longLength">;
-const HERO_OUTFIT: Art[] = [
-    { category: "top", color: "white", longSleeves: true, longLength: false },
-    { category: "bottom", color: "black", longSleeves: false, longLength: true },
-    { category: "outer", color: "camel", longSleeves: true, longLength: false },
-    { category: "shoes", color: "black", longSleeves: false, longLength: false },
+// Demo pieces (ids match the sample wardrobe and shop, so they show their product photos).
+const HERO_OUTFIT: Pick<Item, "id" | "category" | "color">[] = [
+    { id: "w1", category: "top", color: "white" },
+    { id: "w5", category: "bottom", color: "black" },
+    { id: "s2", category: "outer", color: "camel" },
+    { id: "w12", category: "shoes", color: "black" },
 ];
 
 function PhoneMock() {
@@ -32,15 +32,13 @@ function PhoneMock() {
                 <p className="text-sm font-bold flex items-center gap-1"><Sparkles className="w-4 h-4 text-[#FF7F50]" />{t("today.yourOutfit")}</p>
                 <div className="grid grid-cols-2 gap-2">
                     {HERO_OUTFIT.map((a, i) => (
-                        <div key={i} className="aspect-square rounded-xl bg-[#F4F7F6] flex items-center justify-center"><GarmentArt item={a} className="w-3/4 h-3/4" /></div>
+                        <ItemVisual key={i} item={a} compact className="aspect-square w-full rounded-xl" />
                     ))}
                 </div>
                 <div className="rounded-full bg-[#FF7F50] text-white text-xs font-semibold text-center py-2">{t("today.wearThis")}</div>
             </div>
             <div className="bg-white rounded-2xl p-3 flex gap-3 items-center">
-                <div className="w-12 h-12 rounded-xl bg-[#F4F7F6] flex items-center justify-center shrink-0">
-                    <GarmentArt item={{ category: "outer", color: "yellow", longSleeves: true, longLength: false }} className="w-10 h-10" />
-                </div>
+                <ItemVisual item={{ id: "s1", category: "outer", color: "yellow" }} compact className="w-12 h-12 rounded-xl shrink-0" />
                 <div className="text-xs leading-snug">
                     <p className="font-bold text-[#FF7F50]">{t("today.completeLook")}</p>
                     <p>{t("landing.mockPick")}</p>

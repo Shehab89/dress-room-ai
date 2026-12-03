@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, CloudRain, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Outfit } from "@/lib/stylist";
-import { ItemVisual } from "./garment-art";
+import { ItemVisual } from "./item-visual";
 import { Button } from "./ui-kit";
 import { PreviewSheet } from "./preview-sheet";
 

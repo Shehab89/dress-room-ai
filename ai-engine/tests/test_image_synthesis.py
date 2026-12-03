@@ -91,3 +91,29 @@ def test_timeout_twice_is_504():
         with pytest.raises(HTTPException) as exc:
             generate_virtual_tryon(b"JPEG", "x")
     assert exc.value.status_code == 504
+
+
+def test_clean_photo_sends_photo_and_keeps_colour_instruction():
+    from core.image_synthesis import clean_product_photo
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
+        assert clean_product_photo(b"JPEG", "green T-shirt") == (b"IMG", "image/png")
+    parts = post.call_args.kwargs["json"]["contents"][0]["parts"]
+    assert "green T-shirt" in parts[0]["text"]
+    assert "white background" in parts[0]["text"]
+    assert base64.b64decode(parts[1]["inline_data"]["data"]) == b"JPEG"
+
+
+def test_product_photo_is_text_only():
+    from core.image_synthesis import generate_product_photo
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
+        generate_product_photo("a yellow puffer jacket")
+    parts = post.call_args.kwargs["json"]["contents"][0]["parts"]
+    assert len(parts) == 1 and "yellow puffer jacket" in parts[0]["text"]
+
+
+def test_clean_photo_missing_key_names_feature(monkeypatch):
+    from core.image_synthesis import clean_product_photo
+    monkeypatch.delenv("GEMINI_API_KEY")
+    with pytest.raises(HTTPException) as err:
+        clean_product_photo(b"JPEG")
+    assert err.value.status_code == 503 and "photo clean-up" in err.value.detail

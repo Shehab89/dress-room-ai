@@ -56,3 +56,12 @@ export async function generateTryOn(photo: Blob, garmentPrompt: string, signal?:
     const response = await post("/api/tryon/generate", form, signal);
     return response.blob();
 }
+
+/** Turn a phone photo of a garment into a clean, white-background product photo. */
+export async function cleanPhoto(photo: Blob, description: string, signal?: AbortSignal): Promise<Blob> {
+    const form = new FormData();
+    form.append("file", photo, "item.jpg");
+    form.append("description", description);
+    const response = await post("/api/photos/clean", form, signal);
+    return response.blob();
+}

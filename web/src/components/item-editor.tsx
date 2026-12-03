@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, Loader2, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { AiEngineError, cleanPhoto } from "@/lib/ai-engine";
+import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
+import { describe } from "@/lib/stylist";
 import {
     CATEGORIES, COLORS, defaultsFor, newId, processPhoto, today,
     type Category, type Item, type Level,
 } from "@/lib/wardrobe";
-import { ItemVisual } from "./garment-art";
+import { ItemVisual } from "./item-visual";
 import { Button, Chip, Sheet } from "./ui-kit";
 
 type Draft = Omit<Item, "category"> & { category: Category | null };
@@ -94,6 +97,82 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
     );
 }
 
+/** The item's picture, with "Clean photo with AI" and a way back to the original. */
+function PhotoBlock({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
+    const { t } = useStore();
+    const fileRef = useRef<HTMLInputElement>(null);
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState<{ key: string; error?: boolean } | null>(null);
+    // The other version of the photo (original or cleaned), so the user can switch back.
+    const [other, setOther] = useState<{ photo: string; isOriginal: boolean } | null>(null);
+    const [prevId, setPrevId] = useState(draft.id);
+    if (draft.id !== prevId) { setPrevId(draft.id); setOther(null); setMessage(null); setBusy(false); }
+
+    const enhance = async () => {
+        if (!draft.photo) return;
+        setBusy(true); setMessage(null);
+        try {
+            const desc = draft.category ? describe(draft as Item) : draft.color;
+            const cleaned = await cleanPhoto(await dataUrlToBlob(draft.photo), desc);
+            const dataUrl = await fileToDataUrl(cleaned, 640);
+            setOther({ photo: draft.photo, isOriginal: true });
+            setDraft({ ...draft, photo: dataUrl, photoClean: true });
+            setMessage({ key: "photo.enhanced" });
+        } catch (e) {
+            setMessage({ key: e instanceof AiEngineError && e.status === 503 ? "photo.notOn" : "photo.failed", error: true });
+        }
+        setBusy(false);
+    };
+    const swap = () => {
+        if (!other || !draft.photo) return;
+        setOther({ photo: draft.photo, isOriginal: !other.isOriginal });
+        setDraft({ ...draft, photo: other.photo, photoClean: !other.isOriginal });
+    };
+    const addPhoto = async (file?: File) => {
+        if (!file) return;
+        try {
+            const { dataUrl, color } = await processPhoto(file);
+            setDraft({ ...draft, photo: dataUrl, photoClean: false, color: draft.photo ? draft.color : color });
+            setOther(null); setMessage(null);
+        } catch {
+            setMessage({ key: "add.photoError", error: true });
+        }
+        if (fileRef.current) fileRef.current.value = "";
+    };
+
+    return (
+        <div className="flex gap-4 items-start">
+            <div className="relative w-28 h-32 rounded-2xl overflow-hidden shrink-0 bg-[#F4F7F6]">
+                {draft.photo || draft.category
+                    ? <ItemVisual item={{ ...draft, category: draft.category ?? "top" }} className="w-full h-full" compact={!draft.category} />
+                    : null}
+                {busy && <div className="absolute inset-0 bg-white/70 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-[#FF7F50]" /></div>}
+            </div>
+            <div className="flex-1 min-w-0 space-y-2">
+                <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => addPhoto(e.target.files?.[0])} />
+                {draft.photo ? (
+                    <>
+                        {!other && (
+                            <Button variant="accent" className="w-full !min-h-11" onClick={enhance} disabled={busy}>
+                                <Sparkles className="w-4 h-4" />{busy ? t("photo.enhancing") : t("photo.enhance")}
+                            </Button>
+                        )}
+                        {other && (
+                            <Button variant="outline" className="w-full !min-h-11" onClick={swap}>
+                                <Undo2 className="w-4 h-4" />{other.isOriginal ? t("photo.original") : t("photo.useClean")}
+                            </Button>
+                        )}
+                        <button type="button" onClick={() => fileRef.current?.click()} className="text-sm font-semibold text-[#636E72] underline">{t("photo.change")}</button>
+                    </>
+                ) : (
+                    <Button variant="outline" className="w-full !min-h-11" onClick={() => fileRef.current?.click()}><Camera className="w-4 h-4" />{t("photo.add")}</Button>
+                )}
+                {message && <p role="status" className={`text-sm ${message.error ? "text-amber-800" : "text-emerald-700"}`}>{t(message.key)}</p>}
+            </div>
+        </div>
+    );
+}
+
 /** Add several items in one go: pick photos, then confirm each with a couple of taps. */
 export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     const { t, addItems } = useStore();
@@ -154,15 +233,8 @@ export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 </div>
             ) : (
                 <div className="space-y-5">
-                    <div className="flex gap-4 items-center">
-                        <div className="w-24 h-28 rounded-2xl overflow-hidden shrink-0 bg-[#F4F7F6]">
-                            {current.category
-                                ? <ItemVisual item={current as Item} className="w-full h-full" />
-                                // eslint-disable-next-line @next/next/no-img-element
-                                : current.photo ? <img src={current.photo} alt="" className="w-full h-full object-cover" /> : null}
-                        </div>
-                        <p className="text-sm text-[#636E72]">{current.photo ? t("add.colorDetected") : t("add.describe")}</p>
-                    </div>
+                    <PhotoBlock draft={current} setDraft={(d) => setQueue(queue.map((q, i) => (i === index ? d : q)))} />
+                    <p className="text-sm text-[#636E72]">{current.photo ? t("add.colorDetected") : t("add.describe")}</p>
                     <DraftForm draft={current} setDraft={(d) => setQueue(queue.map((q, i) => (i === index ? d : q)))} />
                     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
                     <div className="flex gap-3 sticky bottom-0 bg-white pt-2">
@@ -188,9 +260,7 @@ export function EditItemSheet({ item, onClose }: { item: Item | null; onClose: (
         <Sheet open={!!item} onClose={onClose} title={t("edit.title")} closeLabel={t("common.close")}>
             {draft && (
                 <div className="space-y-5">
-                    <div className="w-28 h-32 rounded-2xl overflow-hidden bg-[#F4F7F6]">
-                        {draft.category && <ItemVisual item={draft as Item} className="w-full h-full" />}
-                    </div>
+                    <PhotoBlock draft={draft} setDraft={setDraft} />
                     <p className="text-sm text-[#636E72]">{t("edit.worn", { n: draft.wornDates.length })}</p>
                     <DraftForm draft={draft} setDraft={setDraft} />
                     <div className="flex gap-3">

@@ -44,24 +44,40 @@ def _extract_image(payload: dict) -> tuple[bytes, str] | None:
     return None
 
 
-def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tuple[bytes, str]:
-    """Render the described garment onto the user's photo (JPEG bytes).
+def build_clean_photo_instruction(description: str = "") -> str:
+    detail = f" The item is: {description}." if description else ""
+    return (
+        "Turn this phone photo of a clothing item into a clean e-commerce product photo."
+        f"{detail} Show only the garment, centred, laid flat or on an invisible mannequin, "
+        "on a plain pure white background with soft even studio light and a faint natural shadow. "
+        "Keep the exact colour, pattern, fabric texture, buttons, logos and proportions of the "
+        "real item. Do not add or remove details, do not change the colour, and remove any "
+        "hands, hangers, people, room or clutter. Square framing."
+    )
 
-    Returns the generated image bytes and their media type.
+
+def build_product_photo_prompt(description: str) -> str:
+    return (
+        f"Realistic e-commerce product photo of {description}. Only the garment, centred, "
+        "laid flat or on an invisible mannequin, on a plain pure white background, soft even "
+        "studio lighting, faint natural shadow, crisp fabric texture, no model, no text, no logo. "
+        "Square framing."
+    )
+
+
+def _call_image_model(parts: list[dict], what: str) -> tuple[bytes, str]:
+    """Send parts to the Gemini image model and return the first image it answers with.
+
+    `what` names the feature in user-facing error messages, e.g. "try-on engine".
     """
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise HTTPException(status_code=503, detail="Virtual try-on is not configured on the server.")
+        raise HTTPException(status_code=503, detail=f"The {what} is not configured on the server.")
 
     model = os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
     url = f"{GEMINI_API_BASE}/models/{model}:generateContent"
     body = {
-        "contents": [{
-            "parts": [
-                {"text": build_tryon_instruction(garment_prompt)},
-                {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(user_image_bytes).decode("ascii")}},
-            ]
-        }],
+        "contents": [{"parts": parts}],
         "generationConfig": {"responseModalities": ["IMAGE"]},
     }
     headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
@@ -72,7 +88,7 @@ def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tupl
             response = requests.post(url, json=body, headers=headers, timeout=TIMEOUT_SECONDS)
         except (requests.Timeout, requests.ConnectionError) as exc:
             last_error = exc
-            logger.warning("Try-on request failed (attempt %d): %s", attempt, exc)
+            logger.warning("Image model request failed (attempt %d): %s", attempt, exc)
             continue
 
         if response.status_code in RETRYABLE_STATUS and attempt < MAX_ATTEMPTS:
@@ -80,16 +96,16 @@ def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tupl
             continue
 
         if response.status_code == 429:
-            raise HTTPException(status_code=429, detail="The try-on engine is busy. Please try again in a minute.")
+            raise HTTPException(status_code=429, detail=f"The {what} is busy. Please try again in a minute.")
         if not response.ok:
             logger.error("Image model error %d: %s", response.status_code, response.text[:500])
-            raise HTTPException(status_code=502, detail="The try-on engine could not generate this look.")
+            raise HTTPException(status_code=502, detail=f"The {what} could not create this image.")
 
         try:
             payload = response.json()
         except ValueError:
             logger.error("Image model returned non-JSON response")
-            raise HTTPException(status_code=502, detail="The try-on engine returned an unexpected response.")
+            raise HTTPException(status_code=502, detail=f"The {what} returned an unexpected response.")
 
         image = _extract_image(payload)
         if image is None:
@@ -99,10 +115,38 @@ def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tupl
             logger.warning("No image in response (finishReason=%s, blockReason=%s)", reasons, block)
             raise HTTPException(
                 status_code=422,
-                detail="The try-on engine couldn't generate this look from your photo. Try a different photo or item.",
+                detail=f"The {what} couldn't create an image from this photo. Try a different photo.",
             )
         return image
 
     if isinstance(last_error, requests.Timeout):
-        raise HTTPException(status_code=504, detail="The try-on engine took too long. Please try again.")
-    raise HTTPException(status_code=502, detail="Could not reach the try-on engine.")
+        raise HTTPException(status_code=504, detail=f"The {what} took too long. Please try again.")
+    raise HTTPException(status_code=502, detail=f"Could not reach the {what}.")
+
+
+def _image_part(jpeg: bytes) -> dict:
+    return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode("ascii")}}
+
+
+def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tuple[bytes, str]:
+    """Render the described garment onto the user's photo (JPEG bytes).
+
+    Returns the generated image bytes and their media type.
+    """
+    return _call_image_model(
+        [{"text": build_tryon_instruction(garment_prompt)}, _image_part(user_image_bytes)],
+        "try-on engine",
+    )
+
+
+def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:
+    """Turn a phone photo of a garment (JPEG bytes) into a clean white-background product photo."""
+    return _call_image_model(
+        [{"text": build_clean_photo_instruction(description)}, _image_part(photo_bytes)],
+        "photo clean-up",
+    )
+
+
+def generate_product_photo(description: str) -> tuple[bytes, str]:
+    """Create a product photo from a text description (used for the demo wardrobe)."""
+    return _call_image_model([{"text": build_product_photo_prompt(description)}], "photo generator")

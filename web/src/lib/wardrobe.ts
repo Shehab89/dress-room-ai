@@ -50,7 +50,9 @@ export interface Item {
     name?: string;
     brand?: string;
     size?: string;
-    photo?: string; // small JPEG data URL
+    photo?: string;
+    /** The photo is a clean product shot on white (AI clean-up), so show it whole. */
+    photoClean?: boolean; // small JPEG data URL
     wornDates: string[]; // ISO dates, newest first
     addedAt: string;
 }
@@ -73,6 +75,8 @@ export interface Profile {
     budget: number; // max euros per item
     photo?: string; // optional full-body photo for AI previews
     onboarded: boolean;
+    /** Google Calendar permission was given once, so the button reads "Update". */
+    calendarLinked?: boolean;
 }
 
 export const DEFAULT_PROFILE: Profile = {
@@ -126,7 +130,33 @@ export async function processPhoto(file: Blob, maxSide = 480): Promise<{ dataUrl
     let r = 0, g = 0, b = 0, n = 0;
     for (let i = 0; i < data.length; i += 16) { r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; }
     const color = n ? nearestColor(r / n, g / n, b / n) : "black";
-    return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), color };
+    autoLevels(ctx, w, h);
+    return { dataUrl: canvas.toDataURL("image/jpeg", 0.85), color };
+}
+
+/**
+ * Gentle on-device touch-up for dim phone photos: stretch brightness so the
+ * darkest 1% becomes black and the brightest 1% white. The same curve is
+ * applied to all channels, so the garment's colour doesn't shift.
+ */
+function autoLevels(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) hist[(d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8]++;
+    const total = w * h, cut = total * 0.01;
+    let lo = 0, hi = 255, acc = 0;
+    while (lo < 255 && (acc += hist[lo]) < cut) lo++;
+    acc = 0;
+    while (hi > 0 && (acc += hist[hi]) < cut) hi--;
+    // Already well exposed, or a nearly flat image: leave it alone.
+    if (hi - lo < 40 || (lo < 8 && hi > 247)) return;
+    // Don't push too hard; a light lift is enough.
+    lo = Math.min(lo, 40); hi = Math.max(hi, 200);
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) lut[v] = ((v - lo) * 255) / (hi - lo);
+    for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+    ctx.putImageData(img, 0, 0);
 }
 
 /** Sensible defaults when the user picks a category, so most items need one tap. */

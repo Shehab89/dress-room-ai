@@ -81,3 +81,26 @@ def test_tryon_not_configured_is_503(monkeypatch):
         data={"garment_prompt": "navy blazer"},
     )
     assert r.status_code == 503
+
+
+def test_clean_photo_returns_image_and_passes_description():
+    with patch("routes.photos.clean_product_photo", return_value=(b"PNGDATA", "image/png")) as clean:
+        r = client.post(
+            "/api/photos/clean",
+            files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+            data={"description": " green T-shirt "},
+        )
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+    assert clean.call_args.args[1] == "green T-shirt"
+
+
+def test_clean_photo_not_configured_is_503(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    r = client.post("/api/photos/clean", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 503
+
+
+def test_clean_photo_rejects_non_image():
+    r = client.post("/api/photos/clean", files={"file": ("a.txt", b"hi", "text/plain")})
+    assert r.status_code == 400

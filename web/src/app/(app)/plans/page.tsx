@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { CalendarPlus, ChevronDown, CloudRain, Sparkles, Trash2, Upload } from "lucide-react";
+import { CalendarCheck, CalendarPlus, ChevronDown, CloudRain, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useForecast } from "@/lib/use-forecast";
-import { addDays, eventContext, parseIcs, type PlanEvent } from "@/lib/events";
+import { addDays, eventContext, mergeCalendar, parseIcs, type PlanEvent } from "@/lib/events";
+import { CalendarError, readGoogleCalendar } from "@/lib/google-calendar";
 import { MOODS, missingBasics, suggestOutfits } from "@/lib/stylist";
 import { newId } from "@/lib/wardrobe";
-import { ItemVisual } from "@/components/garment-art";
+import { ItemVisual } from "@/components/item-visual";
 import { Button, Card, Chip } from "@/components/ui-kit";
 import { OutfitOptions } from "@/components/outfit-options";
 import { RecommendSheet } from "@/components/recommend-sheet";
@@ -35,7 +36,7 @@ function EventCard({ e, open, onToggle }: { e: PlanEvent; open: boolean; onToggl
                 </div>
                 {chosenItems.length > 0 && !open && (
                     <div className="flex -space-x-3 rtl:space-x-reverse">
-                        {chosenItems.slice(0, 3).map((i) => <ItemVisual key={i.id} item={i} className="w-10 h-12 rounded-lg ring-2 ring-white" />)}
+                        {chosenItems.slice(0, 3).map((i) => <ItemVisual key={i.id} item={i} compact className="w-10 h-12 rounded-lg ring-2 ring-white" />)}
                     </div>
                 )}
                 <ChevronDown className={`w-5 h-5 shrink-0 text-[#636E72] transition-transform ${open ? "rotate-180" : ""}`} />
@@ -67,10 +68,12 @@ function EventCard({ e, open, onToggle }: { e: PlanEvent; open: boolean; onToggl
 }
 
 export default function PlansPage() {
-    const { t, lang, items, profile, events, saveEvents } = useStore();
+    const { t, lang, items, profile, updateProfile, events, saveEvents } = useStore();
+    const googleLinked = !!profile.calendarLinked;
     const [recommending, setRecommending] = useState(false);
     const [openId, setOpenId] = useState<string | null>(null);
-    const [notice, setNotice] = useState<{ key: string; n?: number } | null>(null);
+    const [notice, setNotice] = useState<{ key: string; n?: number; error?: boolean } | null>(null);
+    const [syncing, setSyncing] = useState(false);
     const [showHelp, setShowHelp] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
 
@@ -81,14 +84,27 @@ export default function PlansPage() {
     const importIcs = async (file?: File) => {
         if (!file) return;
         try {
-            const parsed = parseIcs(await file.text());
-            const fresh = parsed.filter((p) => !events.some((e) => e.date === p.date && e.title === p.title));
-            saveEvents([...events, ...fresh.map((p) => ({ ...p, id: newId() }))]);
-            setNotice(fresh.length ? { key: "plans.imported", n: fresh.length } : { key: "plans.importedNone" });
+            const merged = mergeCalendar(events, parseIcs(await file.text()), newId);
+            saveEvents(merged.events);
+            setNotice(merged.added ? { key: "plans.imported", n: merged.added } : { key: "plans.importedNone" });
         } catch {
-            setNotice({ key: "plans.importError" });
+            setNotice({ key: "plans.importError", error: true });
         }
         if (fileRef.current) fileRef.current.value = "";
+    };
+
+    const syncGoogle = async () => {
+        setSyncing(true); setNotice(null);
+        try {
+            const merged = mergeCalendar(events, await readGoogleCalendar(), newId);
+            saveEvents(merged.events);
+            if (!googleLinked) updateProfile({ calendarLinked: true });
+            setNotice(merged.added ? { key: "plans.imported", n: merged.added } : { key: "plans.googleUpToDate" });
+        } catch (e) {
+            const code = e instanceof CalendarError ? e.code : "network";
+            setNotice({ key: code === "unavailable" ? "plans.googleOff" : code === "denied" ? "plans.googleDenied" : "plans.googleNetwork", error: true });
+        }
+        setSyncing(false);
     };
 
     const dayLabel = (iso: string) =>
@@ -106,12 +122,19 @@ export default function PlansPage() {
 
             <div className="grid sm:grid-cols-2 gap-3">
                 <Button variant="accent" className="!min-h-14 text-base" onClick={() => setRecommending(true)}><Sparkles className="w-5 h-5" />{t("rec.cta")}</Button>
-                <Button variant="outline" className="!min-h-14 text-base" onClick={() => fileRef.current?.click()}><Upload className="w-5 h-5" />{t("plans.import")}</Button>
+                <Button variant="outline" className="!min-h-14 text-base" onClick={syncGoogle} disabled={syncing}>
+                    {syncing ? <Loader2 className="w-5 h-5 animate-spin" /> : googleLinked ? <CalendarCheck className="w-5 h-5" /> : <CalendarPlus className="w-5 h-5" />}
+                    {syncing ? t("plans.connecting") : googleLinked ? t("plans.syncGoogle") : t("plans.connectGoogle")}
+                </Button>
                 <input ref={fileRef} type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => importIcs(e.target.files?.[0])} />
             </div>
-            <button type="button" onClick={() => setShowHelp(!showHelp)} className="text-sm font-semibold text-[#636E72] underline">{t("plans.howImport")}</button>
+            <p className="text-xs text-[#636E72]">{t("plans.googlePrivacy")}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+                <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 text-sm font-semibold text-[#1A2E4C] underline"><Upload className="w-4 h-4" />{t("plans.importFile")}</button>
+                <button type="button" onClick={() => setShowHelp(!showHelp)} className="text-sm font-semibold text-[#636E72] underline">{t("plans.howImport")}</button>
+            </div>
             {showHelp && <p className="text-sm text-[#636E72] bg-white rounded-2xl p-4 border border-[#1A2E4C]/5 whitespace-pre-line">{t("plans.importHelp")}</p>}
-            {notice && <p role="status" className="text-sm font-semibold bg-emerald-50 text-emerald-800 rounded-2xl p-3">{t(notice.key, { n: notice.n ?? 0 })}</p>}
+            {notice && <p role="status" className={`text-sm font-semibold rounded-2xl p-3 ${notice.error ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}>{t(notice.key, { n: notice.n ?? 0 })}</p>}
             {missing.length > 0 && <p className="text-sm bg-amber-50 text-amber-900 rounded-2xl p-4">{t("rec.needClothes")}</p>}
 
             {upcoming.length === 0 ? (

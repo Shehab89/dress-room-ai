@@ -1,6 +1,6 @@
 # Dress Room AI Engine
 
-FastAPI service for body-shape analysis (MediaPipe) and virtual try-on.
+FastAPI service for body-shape analysis (MediaPipe), virtual try-on and clothing photo clean-up.
 
 ## Run locally
 
@@ -23,6 +23,7 @@ Run the tests with `python -m pytest`.
 | GET | `/` | | Health check, and whether try-on is configured |
 | POST | `/api/biometrics/analyze` | `file` (image) | Shoulder, waist and hip widths and an estimated body shape |
 | POST | `/api/tryon/generate` | `file` (image), `garment_prompt` | The generated image |
+| POST | `/api/photos/clean` | `file` (image), optional `description` | A clean product photo of the garment on a white background |
 
 Errors come back as `{"detail": "..."}` with a message that is safe to show users:
 400 bad input, 413 image over 10 MB, 422 no person found, 429 engine busy,
@@ -30,3 +31,18 @@ Errors come back as `{"detail": "..."}` with a message that is safe to show user
 
 For best results, the photo should be full-body, facing the camera, with arms
 slightly away from the body.
+
+## Product photos for the demo wardrobe
+
+The sample wardrobe and the shop examples show real-looking product photos
+instead of illustrations. Create them once (about 38 images) with
+`GEMINI_API_KEY` set:
+
+```bash
+cd ai-engine
+python -m scripts.make_sample_photos
+```
+
+They are saved to `web/public/clothes/` and listed in
+`web/src/lib/sample-photos.json`. Commit both. Until then the app shows a
+plain colour swatch for those items.

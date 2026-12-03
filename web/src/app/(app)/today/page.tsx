@@ -9,7 +9,7 @@ import { getWeather, type Weather } from "@/lib/weather";
 import { missingBasics, occasionContext, outfitsUnlocked, suggestOutfits, tempBand, type TempBand, modestOk } from "@/lib/stylist";
 import { CATALOG, forWearer, sampleWardrobe } from "@/lib/catalog";
 import { OCCASIONS, type Occasion } from "@/lib/wardrobe";
-import { ItemVisual, GarmentArt } from "@/components/garment-art";
+import { ItemVisual } from "@/components/item-visual";
 import { Button, Card, Chip } from "@/components/ui-kit";
 import { AddItemsSheet } from "@/components/item-editor";
 import { PreviewSheet } from "@/components/preview-sheet";
@@ -183,7 +183,7 @@ export default function TodayPage() {
             {pick && (
                 <Link href="/shop" className="block">
                     <Card className="flex items-center gap-4 hover:border-[#FF7F50]/40 transition-colors">
-                        <div className="w-20 h-24 shrink-0 rounded-2xl bg-[#F4F7F6] flex items-center justify-center"><GarmentArt item={pick.c} className="w-16 h-16" /></div>
+                        <ItemVisual item={pick.c} className="w-20 h-24 shrink-0 rounded-2xl" />
                         <div className="flex-1 min-w-0">
                             <p className="text-xs font-bold uppercase tracking-wider text-[#FF7F50]">{t("today.completeLook")}</p>
                             <p className="font-semibold mt-1">{pick.c.brand} · {pick.c.name} · €{pick.c.price}</p>

@@ -95,15 +95,26 @@ export function parseIcs(text: string, now = new Date(), daysAhead = 60): Omit<P
         }
         const d = new Date(`${date}T12:00:00`);
         if (date < todayStr || d > until) continue;
-        const type = classifyTitle(summary);
-        // All-day events: assume the evening for social occasions, otherwise the afternoon.
-        const time = hasTime ? timeOfDayFromHour(hour) : (["wedding", "party", "dinner"].includes(type) ? "evening" : "afternoon");
-        out.push({
-            title: summary.slice(0, 80), date, time, type,
-            setting: type === "sport" ? "outdoor" : "indoor", dressCode: null, mood: EVENT_MOOD[type], source: "calendar",
-        });
+        out.push(calendarEvent(summary, date, hasTime ? hour : null));
     }
     return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** A plan from a calendar entry. `hour` is null for all-day events. */
+export function calendarEvent(title: string, date: string, hour: number | null): Omit<PlanEvent, "id"> {
+    const type = classifyTitle(title);
+    // All-day events: assume the evening for social occasions, otherwise the afternoon.
+    const time = hour !== null ? timeOfDayFromHour(hour) : (["wedding", "party", "dinner"].includes(type) ? "evening" : "afternoon");
+    return {
+        title: title.slice(0, 80), date, time, type,
+        setting: type === "sport" ? "outdoor" : "indoor", dressCode: null, mood: EVENT_MOOD[type], source: "calendar",
+    };
+}
+
+/** Add calendar plans that aren't in the list yet (same day and title). */
+export function mergeCalendar(events: PlanEvent[], incoming: Omit<PlanEvent, "id">[], newId: () => string): { events: PlanEvent[]; added: number } {
+    const fresh = incoming.filter((p) => !events.some((e) => e.date === p.date && e.title === p.title));
+    return { events: [...events, ...fresh.map((p) => ({ ...p, id: newId() }))], added: fresh.length };
 }
 
 export const addDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);

@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { CATALOG, findInStoresUrl, forWearer, sellUrl } from "@/lib/catalog";
 import { compatible, modestOk, outfitsUnlocked, similarOwned, sizeHint, unworn } from "@/lib/stylist";
 import { CATEGORIES, type Category } from "@/lib/wardrobe";
-import { GarmentArt, ItemVisual } from "@/components/garment-art";
+import { ItemVisual } from "@/components/item-visual";
 import { Card, Chip, buttonClass } from "@/components/ui-kit";
 
 export default function ShopPage() {
@@ -55,7 +55,7 @@ export default function ShopPage() {
                     <li key={c.id}>
                         <Card className="h-full flex flex-col gap-4">
                             <div className="flex gap-4">
-                                <div className="w-24 h-28 shrink-0 rounded-2xl bg-[#F4F7F6] flex items-center justify-center"><GarmentArt item={c} className="w-20 h-20" /></div>
+                                <ItemVisual item={c} className="w-24 h-28 shrink-0 rounded-2xl" />
                                 <div className="min-w-0">
                                     <p className="text-xs font-bold uppercase tracking-wider text-[#636E72]">{c.brand}</p>
                                     <p className="font-semibold leading-tight">{c.name}</p>
@@ -82,7 +82,7 @@ export default function ShopPage() {
                                 <div>
                                     <p className="text-xs font-semibold text-[#636E72] mb-2">{t("shop.pairsWith")}</p>
                                     <div className="flex gap-2">
-                                        {pairs.map((p) => <ItemVisual key={p.id} item={p} className="w-14 h-16 rounded-xl" />)}
+                                        {pairs.map((p) => <ItemVisual key={p.id} item={p} compact className="w-14 h-16 rounded-xl" />)}
                                     </div>
                                 </div>
                             )}
@@ -109,7 +109,7 @@ export default function ShopPage() {
                     <ul className="space-y-2">
                         {toSell.slice(0, 4).map((i) => (
                             <li key={i.id} className="flex items-center gap-3">
-                                <ItemVisual item={i} className="w-12 h-14 rounded-xl" />
+                                <ItemVisual item={i} compact className="w-12 h-14 rounded-xl" />
                                 <span className="flex-1 text-sm font-semibold">{i.name || `${t(`color.${i.color}`)} ${t(`cat.${i.category}`)}`}</span>
                                 <a href={sellUrl(i.name || `${i.color} ${i.category}`)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "!min-h-10 text-sm")}>{t("sell.cta")}</a>
                             </li>

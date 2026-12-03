@@ -5,7 +5,7 @@ import { Plus, Shirt } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CATEGORIES, daysSince, type Category, type Item } from "@/lib/wardrobe";
 import { sampleWardrobe } from "@/lib/catalog";
-import { ItemVisual } from "@/components/garment-art";
+import { ItemVisual } from "@/components/item-visual";
 import { Button, Card, Chip } from "@/components/ui-kit";
 import { AddItemsSheet, EditItemSheet } from "@/components/item-editor";
 
