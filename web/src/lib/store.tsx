@@ -1,0 +1,140 @@
+"use client";
+
+// App state kept on the user's device (localStorage) until accounts exist.
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { DEFAULT_PROFILE, today, type Item, type Profile } from "./wardrobe";
+import { dict, type Lang, type TKey } from "./i18n";
+
+interface Store {
+    ready: boolean;
+    lang: Lang;
+    setLang: (l: Lang) => void;
+    t: (key: TKey | string, vars?: Record<string, string | number>) => string;
+    profile: Profile;
+    updateProfile: (p: Partial<Profile>) => void;
+    items: Item[];
+    addItems: (items: Item[]) => boolean;
+    updateItem: (id: string, patch: Partial<Item>) => void;
+    removeItem: (id: string) => void;
+    markWorn: (ids: string[]) => void;
+    resetAll: () => void;
+    saveError: boolean;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+const KEYS = { profile: "dr:profile", items: "dr:items", lang: "dr:lang" };
+
+function read<T>(key: string, fallback: T): T {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as T) : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function write(key: string, value: unknown): boolean {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+    const [ready, setReady] = useState(false);
+    const [lang, setLangState] = useState<Lang>("en");
+    const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+    const [items, setItems] = useState<Item[]>([]);
+    const [saveError, setSaveError] = useState(false);
+
+    useEffect(() => {
+        const storedLang = read<Lang | null>(KEYS.lang, null);
+        const browserAr = typeof navigator !== "undefined" && navigator.language.startsWith("ar");
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from device storage
+        setLangState(storedLang ?? (browserAr ? "ar" : "en"));
+        setProfile({ ...DEFAULT_PROFILE, ...read<Partial<Profile>>(KEYS.profile, {}) });
+        setItems(read<Item[]>(KEYS.items, []));
+        setReady(true);
+    }, []);
+
+    useEffect(() => {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    }, [lang]);
+
+    const setLang = useCallback((l: Lang) => { setLangState(l); write(KEYS.lang, l); }, []);
+
+    const t = useCallback((key: string, vars?: Record<string, string | number>) => {
+        let s = (dict[lang] as Record<string, string>)[key] ?? (dict.en as Record<string, string>)[key] ?? key;
+        if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+        return s;
+    }, [lang]);
+
+    const updateProfile = useCallback((p: Partial<Profile>) => {
+        setProfile((prev) => {
+            const next = { ...prev, ...p };
+            setSaveError(!write(KEYS.profile, next));
+            return next;
+        });
+    }, []);
+
+    const persistItems = useCallback((next: Item[]) => {
+        const ok = write(KEYS.items, next);
+        setSaveError(!ok);
+        return ok;
+    }, []);
+
+    const addItems = useCallback((newItems: Item[]) => {
+        const next = [...newItems, ...items];
+        const ok = persistItems(next);
+        if (ok) setItems(next);
+        return ok;
+    }, [items, persistItems]);
+
+    const updateItem = useCallback((id: string, patch: Partial<Item>) => {
+        setItems((prev) => {
+            const next = prev.map((i) => (i.id === id ? { ...i, ...patch } : i));
+            persistItems(next);
+            return next;
+        });
+    }, [persistItems]);
+
+    const removeItem = useCallback((id: string) => {
+        setItems((prev) => {
+            const next = prev.filter((i) => i.id !== id);
+            persistItems(next);
+            return next;
+        });
+    }, [persistItems]);
+
+    const markWorn = useCallback((ids: string[]) => {
+        const d = today();
+        setItems((prev) => {
+            const next = prev.map((i) => (ids.includes(i.id) && i.wornDates[0] !== d ? { ...i, wornDates: [d, ...i.wornDates].slice(0, 60) } : i));
+            persistItems(next);
+            return next;
+        });
+    }, [persistItems]);
+
+    const resetAll = useCallback(() => {
+        try { Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+        setProfile(DEFAULT_PROFILE);
+        setItems([]);
+    }, []);
+
+    const value = useMemo<Store>(() => ({
+        ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError,
+    }), [ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError]);
+
+    return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+    const s = useContext(Ctx);
+    if (!s) throw new Error("useStore must be used inside StoreProvider");
+    return s;
+}

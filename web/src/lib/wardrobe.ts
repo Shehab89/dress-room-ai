@@ -1,0 +1,134 @@
+// Core types and reference data for the wardrobe stylist.
+
+export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "hijab";
+export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "hijab"];
+
+/** 1 = light / casual, 2 = medium / smart, 3 = warm / dressy */
+export type Level = 1 | 2 | 3;
+
+export type Occasion = "everyday" | "work" | "evening" | "celebration";
+export const OCCASIONS: Occasion[] = ["everyday", "work", "evening", "celebration"];
+export const OCCASION_FORMALITY: Record<Occasion, Level> = { everyday: 1, work: 2, evening: 2, celebration: 3 };
+
+export type ColorId =
+    | "black" | "white" | "grey" | "navy" | "beige" | "camel" | "brown" | "denim"
+    | "olive" | "green" | "blue" | "burgundy" | "red" | "pink" | "yellow" | "purple";
+
+export interface ColorInfo { id: ColorId; hex: string; neutral: boolean }
+
+export const COLORS: ColorInfo[] = [
+    { id: "black", hex: "#1f1f1f", neutral: true },
+    { id: "white", hex: "#f7f5ef", neutral: true },
+    { id: "grey", hex: "#9a9ea3", neutral: true },
+    { id: "navy", hex: "#1f2d4d", neutral: true },
+    { id: "beige", hex: "#e2d3b8", neutral: true },
+    { id: "camel", hex: "#c19a6b", neutral: true },
+    { id: "brown", hex: "#6b4a34", neutral: true },
+    { id: "denim", hex: "#4f6d8f", neutral: true },
+    { id: "olive", hex: "#6b6e3a", neutral: false },
+    { id: "green", hex: "#2f7d55", neutral: false },
+    { id: "blue", hex: "#3a7bd5", neutral: false },
+    { id: "burgundy", hex: "#7a2335", neutral: false },
+    { id: "red", hex: "#d0353f", neutral: false },
+    { id: "pink", hex: "#e9a3b8", neutral: false },
+    { id: "yellow", hex: "#e8c23a", neutral: false },
+    { id: "purple", hex: "#7d5ba6", neutral: false },
+];
+
+export const colorInfo = (id: ColorId): ColorInfo => COLORS.find((c) => c.id === id) ?? COLORS[0];
+
+export interface Item {
+    id: string;
+    category: Category;
+    color: ColorId;
+    warmth: Level;
+    formality: Level;
+    /** Long sleeves (tops, dresses, outerwear) */
+    longSleeves: boolean;
+    /** Ankle / floor length (bottoms, dresses) */
+    longLength: boolean;
+    name?: string;
+    brand?: string;
+    size?: string;
+    photo?: string; // small JPEG data URL
+    wornDates: string[]; // ISO dates, newest first
+    addedAt: string;
+}
+
+export type StyleVibe = "minimal" | "classic" | "street" | "elegant";
+
+export interface Profile {
+    name: string;
+    modest: boolean;
+    hijab: boolean;
+    vibes: StyleVibe[];
+    city: { name: string; lat: number; lon: number } | null;
+    budget: number; // max euros per item
+    photo?: string; // optional full-body photo for AI previews
+    onboarded: boolean;
+}
+
+export const DEFAULT_PROFILE: Profile = {
+    name: "",
+    modest: false,
+    hijab: false,
+    vibes: [],
+    city: null,
+    budget: 60,
+    onboarded: false,
+};
+
+export const newId = () => Math.random().toString(36).slice(2, 10);
+
+export const today = () => new Date().toISOString().slice(0, 10);
+
+export function daysSince(iso: string | undefined): number | null {
+    if (!iso) return null;
+    return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+}
+
+/** Map an RGB value to the closest palette colour. */
+export function nearestColor(r: number, g: number, b: number): ColorId {
+    let best: ColorId = "black";
+    let bestDist = Infinity;
+    for (const c of COLORS) {
+        const n = parseInt(c.hex.slice(1), 16);
+        const dr = r - (n >> 16), dg = g - ((n >> 8) & 255), db = b - (n & 255);
+        // Weighted distance roughly matching human perception.
+        const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+        if (d < bestDist) { bestDist = d; best = c.id; }
+    }
+    return best;
+}
+
+/** Downscale a photo and detect the garment's main colour from the centre of the frame. */
+export async function processPhoto(file: Blob, maxSide = 480): Promise<{ dataUrl: string; color: ColorId }> {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    // Sample the middle third, where the garment usually is.
+    const w = canvas.width, h = canvas.height;
+    const data = ctx.getImageData(Math.floor(w / 3), Math.floor(h / 3), Math.max(1, Math.floor(w / 3)), Math.max(1, Math.floor(h / 3))).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < data.length; i += 16) { r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; }
+    const color = n ? nearestColor(r / n, g / n, b / n) : "black";
+    return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), color };
+}
+
+/** Sensible defaults when the user picks a category, so most items need one tap. */
+export function defaultsFor(category: Category): Pick<Item, "warmth" | "formality" | "longSleeves" | "longLength"> {
+    switch (category) {
+        case "outer": return { warmth: 3, formality: 2, longSleeves: true, longLength: false };
+        case "dress": return { warmth: 2, formality: 2, longSleeves: true, longLength: true };
+        case "bottom": return { warmth: 2, formality: 1, longSleeves: false, longLength: true };
+        case "shoes": return { warmth: 2, formality: 1, longSleeves: false, longLength: false };
+        case "hijab": return { warmth: 1, formality: 2, longSleeves: false, longLength: false };
+        default: return { warmth: 2, formality: 1, longSleeves: true, longLength: false };
+    }
+}

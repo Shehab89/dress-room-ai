@@ -1,44 +1,27 @@
-import type { Metadata } from "next";
-import { Inter, Montserrat } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Montserrat, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
-// ==========================================
-// Root Layout Configuration
-// ==========================================
-// We use the 'Inter' font for a clean, modern, minimalist aesthetic.
-// This typography choice maximizes readability and aligns with high-end fashion branding.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-
-// Montserrat is used for headings via `var(--font-montserrat)`.
 const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat", display: "swap" });
+// Arabic UI font; used automatically when the language is Arabic.
+const arabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600", "700"], variable: "--font-arabic", display: "swap" });
 
-// Global metadata injected into the <head> of the HTML document for SEO and browser tabs.
 export const metadata: Metadata = {
-    title: "Dress Room AI | Your Virtual Stylist",
-    description: "Advanced AI-driven fashion consulting and high-fidelity virtual try-ons.",
+    title: "Dress Room AI | Your wardrobe stylist",
+    description: "Get a daily outfit from the clothes you already own, based on the weather and your plans. Modest-friendly, in English and Arabic.",
 };
 
-export default function RootLayout({
-    children,
-}: Readonly<{
-    children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+    themeColor: "#1A2E4C",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
-        <html lang="en" className={`${inter.variable} ${montserrat.variable} antialiased`}>
-            {/* - antialiased: Smooths font rendering at the sub-pixel level.
-              - min-h-screen: Ensures the body always takes up at least 100% of the viewport height.
-              - bg-slate-50: A very subtle off-white background to make images pop out more than standard white.
-              - text-slate-900: Deep slate text for high contrast without the harshness of pure black.
-            */}
-            <body className={`${inter.className} min-h-screen bg-slate-50 text-slate-900 flex flex-col`} suppressHydrationWarning>
-                
-                {/* The <main> tag acts as the primary content wrapper. 
-                  flex-grow pushes the footer (when added later) to the bottom of the screen.
-                */}
-                <main className="flex-grow">
-                    {children}
-                </main>
-                
+        <html lang="en" className={`${inter.variable} ${montserrat.variable} ${arabic.variable} antialiased`} suppressHydrationWarning>
+            <body className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C]" suppressHydrationWarning>
+                <StoreProvider>{children}</StoreProvider>
             </body>
         </html>
     );

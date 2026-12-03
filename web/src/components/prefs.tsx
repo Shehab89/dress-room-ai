@@ -1,0 +1,87 @@
+"use client";
+
+import { useState } from "react";
+import { Loader2, MapPin, Search } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { findCity, type Place } from "@/lib/weather";
+import type { StyleVibe } from "@/lib/wardrobe";
+import { Chip, Toggle } from "./ui-kit";
+
+const VIBES: StyleVibe[] = ["minimal", "classic", "street", "elegant"];
+
+export function StylePrefs() {
+    const { t, profile, updateProfile } = useStore();
+    const toggleVibe = (v: StyleVibe) =>
+        updateProfile({ vibes: profile.vibes.includes(v) ? profile.vibes.filter((x) => x !== v) : [...profile.vibes, v] });
+    return (
+        <div className="space-y-3">
+            <Toggle checked={profile.modest} onChange={(modest) => updateProfile({ modest })} label={t("prefs.modest")} hint={t("prefs.modestHint")} />
+            <Toggle checked={profile.hijab} onChange={(hijab) => updateProfile({ hijab })} label={t("prefs.hijab")} hint={t("prefs.hijabHint")} />
+            <fieldset className="pt-2">
+                <legend className="text-sm font-semibold text-[#636E72] mb-2">{t("prefs.vibes")}</legend>
+                <div className="flex flex-wrap gap-2">
+                    {VIBES.map((v) => <Chip key={v} selected={profile.vibes.includes(v)} onClick={() => toggleVibe(v)}>{t(`vibe.${v}`)}</Chip>)}
+                </div>
+            </fieldset>
+        </div>
+    );
+}
+
+export function CitySearch() {
+    const { t, lang, profile, updateProfile } = useStore();
+    const [q, setQ] = useState("");
+    const [results, setResults] = useState<Place[] | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(false);
+
+    const search = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!q.trim()) return;
+        setLoading(true); setError(false);
+        try { setResults(await findCity(q, lang)); } catch { setError(true); setResults(null); }
+        setLoading(false);
+    };
+
+    return (
+        <div className="space-y-2">
+            {profile.city && (
+                <p className="flex items-center gap-2 text-sm font-semibold"><MapPin className="w-4 h-4 text-[#FF7F50]" /> {profile.city.name}</p>
+            )}
+            <form onSubmit={search} className="flex gap-2">
+                <label htmlFor="city" className="sr-only">{t("prefs.city")}</label>
+                <input id="city" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("prefs.cityPlaceholder")} autoComplete="address-level2"
+                    className="flex-1 min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                <button type="submit" aria-label={t("prefs.citySearch")} className="w-12 h-12 rounded-xl bg-[#1A2E4C] text-white flex items-center justify-center">
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
+                </button>
+            </form>
+            {error && <p role="alert" className="text-sm text-red-600">{t("prefs.cityError")}</p>}
+            {results && results.length === 0 && <p className="text-sm text-[#636E72]">{t("prefs.cityNone")}</p>}
+            {results && results.length > 0 && (
+                <ul className="rounded-xl border border-[#1A2E4C]/10 divide-y divide-[#1A2E4C]/5 bg-white">
+                    {results.map((r) => (
+                        <li key={`${r.lat},${r.lon}`}>
+                            <button type="button" onClick={() => { updateProfile({ city: r }); setResults(null); setQ(""); }}
+                                className="w-full text-start px-4 py-3 hover:bg-[#F4F7F6] text-sm">{r.name}</button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+export function BudgetSlider() {
+    const { t, profile, updateProfile } = useStore();
+    return (
+        <div>
+            <div className="flex items-baseline justify-between mb-2">
+                <label htmlFor="budget" className="font-semibold">{t("prefs.budget")}</label>
+                <span className="text-xl font-bold text-[#FF7F50]">€{profile.budget}</span>
+            </div>
+            <input id="budget" type="range" min={10} max={200} step={5} value={profile.budget}
+                onChange={(e) => updateProfile({ budget: Number(e.target.value) })} className="w-full accent-[#FF7F50] h-8" />
+            <p className="text-sm text-[#636E72]">{t("prefs.budgetHint")}</p>
+        </div>
+    );
+}

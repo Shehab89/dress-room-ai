@@ -4,7 +4,21 @@
 
 html {
   scroll-behavior: smooth;
+  --font-heading: var(--font-montserrat), var(--font-inter), sans-serif;
 }
+
+/* Arabic: switch body and heading fonts, and give the script a little more line height. */
+html[lang="ar"] {
+  --font-heading: var(--font-arabic), sans-serif;
+}
+html[lang="ar"] body {
+  font-family: var(--font-arabic), var(--font-inter), sans-serif;
+  line-height: 1.7;
+}
+
+/* Hide scrollbars on horizontal chip rows while keeping them scrollable. */
+.overflow-x-auto { scrollbar-width: none; }
+.overflow-x-auto::-webkit-scrollbar { display: none; }
 
 @custom-variant dark (&:is(.dark *));
 

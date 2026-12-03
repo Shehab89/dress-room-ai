@@ -1,10 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
-  images: {
-    remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
+  // Old routes from the try-on prototype.
+  async redirects() {
+    return [
+      { source: "/onboarding", destination: "/start", permanent: false },
+      { source: "/dashboard", destination: "/today", permanent: false },
+    ];
   },
 };
 

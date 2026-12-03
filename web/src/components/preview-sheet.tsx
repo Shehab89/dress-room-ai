@@ -1,0 +1,93 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Download, ImagePlus, Loader2, Sparkles } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { generateTryOn, AiEngineError } from "@/lib/ai-engine";
+import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
+import { describe } from "@/lib/stylist";
+import type { Item } from "@/lib/wardrobe";
+import { Button, Sheet, buttonClass } from "./ui-kit";
+
+/** "See it on me": AI image of the user wearing the outfit (needs the AI engine). */
+export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: Item[] }) {
+    const { t, lang, profile, updateProfile } = useStore();
+    const fileRef = useRef<HTMLInputElement>(null);
+    const [result, setResult] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+
+    useEffect(() => () => abortRef.current?.abort(), []);
+    useEffect(() => () => { if (result) URL.revokeObjectURL(result); }, [result]);
+
+    const close = () => { abortRef.current?.abort(); setLoading(false); setError(null); setResult(null); onClose(); };
+
+    const onPhoto = async (file?: File) => {
+        if (!file) return;
+        try { updateProfile({ photo: await fileToDataUrl(file, 1024, 0.85) }); } catch { setError(t("add.photoError")); }
+    };
+
+    const generate = async () => {
+        if (!profile.photo) return;
+        abortRef.current?.abort();
+        const ctrl = new AbortController();
+        abortRef.current = ctrl;
+        setLoading(true); setError(null); setResult(null);
+        try {
+            const prompt = items.map(describe).join("; ") + (profile.modest ? "; modest coverage" : "");
+            const blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal);
+            setResult(URL.createObjectURL(blob));
+        } catch (e) {
+            if ((e as Error).name === "AbortError") return;
+            // Engine messages are English; only show them when there's no translated equivalent.
+            if (e instanceof AiEngineError && e.status === 503) setError(t("preview.notConfigured"));
+            else if (e instanceof AiEngineError && lang === "en") setError(e.message);
+            else setError(t("preview.error"));
+        } finally {
+            if (!ctrl.signal.aborted) setLoading(false);
+        }
+    };
+
+    return (
+        <Sheet open={open} onClose={close} title={t("preview.title")} closeLabel={t("common.close")}>
+            <div className="space-y-4">
+                <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
+                {!profile.photo ? (
+                    <>
+                        <p className="text-[#636E72]">{t("preview.needPhoto")}</p>
+                        <Button className="w-full" onClick={() => fileRef.current?.click()}><ImagePlus className="w-5 h-5" />{t("preview.addPhoto")}</Button>
+                        <p className="text-xs text-[#636E72]">{t("preview.privacy")}</p>
+                    </>
+                ) : (
+                    <>
+                        <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#F4F7F6]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={result ?? profile.photo} alt={result ? t("preview.resultAlt") : t("preview.photoAlt")} className="w-full h-full object-cover" />
+                            {loading && (
+                                <div className="absolute inset-0 bg-white/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-center p-6">
+                                    <Loader2 className="w-8 h-8 animate-spin text-[#FF7F50]" />
+                                    <p className="font-semibold">{t("preview.working")}</p>
+                                    <p className="text-sm text-[#636E72]">{t("preview.wait")}</p>
+                                </div>
+                            )}
+                        </div>
+                        {error && <p role="alert" className="flex gap-2 text-sm text-red-600"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
+                        {result ? (
+                            <div className="flex gap-3">
+                                <a href={result} download="dress-room-look.png" className={buttonClass("outline", "flex-1")}><Download className="w-4 h-4" />{t("preview.save")}</a>
+                                <Button className="flex-1" onClick={generate}>{t("preview.again")}</Button>
+                            </div>
+                        ) : (
+                            <div className="flex gap-3">
+                                <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={loading}>{t("preview.changePhoto")}</Button>
+                                <Button variant="accent" className="flex-1" onClick={generate} disabled={loading}><Sparkles className="w-4 h-4" />{t("preview.generate")}</Button>
+                            </div>
+                        )}
+                        <p className="text-xs text-[#636E72]">{t("preview.disclaimer")}</p>
+                    </>
+                )}
+            </div>
+        </Sheet>
+    );
+}

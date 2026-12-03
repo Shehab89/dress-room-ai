@@ -1,103 +1,155 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion, AnimatePresence, type Variants } from "framer-motion";
-import { Sparkles, Camera, ShoppingBag, ArrowRight, ChevronDown } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { motion, AnimatePresence } from "framer-motion";
+import { ArrowRight, Camera, ChevronDown, CloudSun, Lock, Ruler, ShoppingBag, Sparkles, Wallet, Heart } from "lucide-react";
+import { useStore } from "@/lib/store";
 import { BrandLogo } from "@/components/brand-logo";
+import { LangToggle } from "@/components/lang-toggle";
 import { SiteFooter } from "@/components/site-footer";
+import { GarmentArt } from "@/components/garment-art";
+import { buttonClass } from "@/components/ui-kit";
+import type { Item } from "@/lib/wardrobe";
 
-// ==========================================
-// Dress Room AI - High-Converting Landing Page (Stable Version)
-// ==========================================
+type Art = Pick<Item, "category" | "color" | "longSleeves" | "longLength">;
+const HERO_OUTFIT: Art[] = [
+    { category: "top", color: "white", longSleeves: true, longLength: false },
+    { category: "bottom", color: "black", longSleeves: false, longLength: true },
+    { category: "outer", color: "camel", longSleeves: true, longLength: false },
+    { category: "shoes", color: "black", longSleeves: false, longLength: false },
+];
+
+function PhoneMock() {
+    const { t } = useStore();
+    return (
+        <div className="relative mx-auto w-[280px] sm:w-[300px] rounded-[2.5rem] border-[10px] border-[#1A2E4C] bg-[#F4F7F6] shadow-2xl p-4 space-y-3" aria-hidden="true">
+            <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1"><CloudSun className="w-4 h-4 text-[#FF7F50]" /> 6° · Amsterdam</span>
+                <span className="bg-white px-2 py-0.5 rounded-full">{t("occasion.work")}</span>
+            </div>
+            <div className="bg-white rounded-2xl p-3 space-y-2">
+                <p className="text-sm font-bold flex items-center gap-1"><Sparkles className="w-4 h-4 text-[#FF7F50]" />{t("today.yourOutfit")}</p>
+                <div className="grid grid-cols-2 gap-2">
+                    {HERO_OUTFIT.map((a, i) => (
+                        <div key={i} className="aspect-square rounded-xl bg-[#F4F7F6] flex items-center justify-center"><GarmentArt item={a} className="w-3/4 h-3/4" /></div>
+                    ))}
+                </div>
+                <div className="rounded-full bg-[#FF7F50] text-white text-xs font-semibold text-center py-2">{t("today.wearThis")}</div>
+            </div>
+            <div className="bg-white rounded-2xl p-3 flex gap-3 items-center">
+                <div className="w-12 h-12 rounded-xl bg-[#F4F7F6] flex items-center justify-center shrink-0">
+                    <GarmentArt item={{ category: "outer", color: "yellow", longSleeves: true, longLength: false }} className="w-10 h-10" />
+                </div>
+                <div className="text-xs leading-snug">
+                    <p className="font-bold text-[#FF7F50]">{t("today.completeLook")}</p>
+                    <p>{t("landing.mockPick")}</p>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export default function LandingPage() {
-    const [openFaq, setOpenFaq] = useState<number | null>(null);
+    const { t, profile } = useStore();
+    const [openFaq, setOpenFaq] = useState<number | null>(0);
+    const startHref = profile.onboarded ? "/today" : "/start";
 
-    const fadeUp: Variants = {
-        hidden: { opacity: 0, y: 30 },
-        visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } }
-    };
+    const steps = [
+        { icon: Camera, title: "landing.step1", body: "landing.step1Body" },
+        { icon: CloudSun, title: "landing.step2", body: "landing.step2Body" },
+        { icon: ShoppingBag, title: "landing.step3", body: "landing.step3Body" },
+    ];
+    const diffs = [
+        { icon: Heart, title: "landing.diff1", body: "landing.diff1Body" },
+        { icon: Wallet, title: "landing.diff2", body: "landing.diff2Body" },
+        { icon: Ruler, title: "landing.diff3", body: "landing.diff3Body" },
+        { icon: Lock, title: "landing.diff4", body: "landing.diff4Body" },
+    ];
+    const faqs = [1, 2, 3, 4];
 
     return (
-        <div className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C] font-sans overflow-x-hidden">
-            
-            <nav className="fixed top-0 w-full bg-white/80 backdrop-blur-md z-50 border-b border-[#1A2E4C]/5">
-                <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-                    <BrandLogo />
-                    <div className="hidden md:flex gap-8 font-medium text-sm text-[#636E72]">
-                        <a href="#features" className="hover:text-[#1A2E4C] transition-colors">Features</a>
-                        <a href="#faq" className="hover:text-[#1A2E4C] transition-colors">FAQ</a>
+        <div className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C] overflow-x-hidden">
+            <nav className="sticky top-0 z-50 bg-white/85 backdrop-blur border-b border-[#1A2E4C]/5">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                    <BrandLogo size="sm" />
+                    <div className="flex items-center gap-2">
+                        <LangToggle />
+                        <Link href={startHref} className={buttonClass("primary", "!min-h-10 text-sm hidden sm:inline-flex")}>{profile.onboarded ? t("landing.openApp") : t("landing.cta")}</Link>
                     </div>
-                    <Link href="/onboarding" className="bg-[#1A2E4C] text-white px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-[#1A2E4C]/90 hover:shadow-md transition-all whitespace-nowrap">
-                        Try For Free
-                    </Link>
                 </div>
             </nav>
 
-            <section className="pt-32 pb-20 px-6 max-w-7xl mx-auto flex flex-col items-center text-center">
-                <motion.div initial="hidden" animate="visible" variants={fadeUp} className="max-w-3xl">
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#A29BFE]/10 border border-[#A29BFE]/20 text-[#A29BFE] text-xs font-bold uppercase tracking-wider mb-6">
-                        <Sparkles className="w-3.5 h-3.5" /> AI Fashion Expertise
-                    </div>
-                    <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold text-[#1A2E4C] leading-tight mb-6" style={{ fontFamily: 'var(--font-montserrat)' }}>
-                        Your AI Personal Stylist & <br/> Virtual Fitting Room
-                    </h1>
-                    <p className="text-lg md:text-xl text-[#636E72] mb-10 max-w-2xl mx-auto">
-                        Experience clothes on your digital twin before you buy. Discover curated looks, find your perfect fit, and shop with absolute confidence.
+            <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 grid lg:grid-cols-2 gap-12 items-center">
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="text-center lg:text-start">
+                    <p className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FF7F50]/10 text-[#d45a2f] text-xs font-bold mb-5">
+                        <Sparkles className="w-3.5 h-3.5" /> {t("landing.badge")}
                     </p>
-                    <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                        <Link href="/onboarding" className="w-full sm:w-auto px-8 py-4 bg-[#FF7F50] text-white text-lg font-bold rounded-full hover:scale-105 transition-all flex items-center justify-center gap-2 shadow-lg">
-                            Build Your Digital Twin <ArrowRight className="w-5 h-5" />
+                    <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-5" style={{ fontFamily: "var(--font-heading)" }}>{t("landing.title")}</h1>
+                    <p className="text-lg text-[#636E72] mb-8 max-w-xl mx-auto lg:mx-0">{t("landing.subtitle")}</p>
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
+                        <Link href={startHref} className={buttonClass("accent", "text-lg !min-h-14 px-8 shadow-lg")}>
+                            {profile.onboarded ? t("landing.openApp") : t("landing.cta")} <ArrowRight className="w-5 h-5 rtl:rotate-180" />
                         </Link>
+                        <a href="#how" className={buttonClass("outline", "!min-h-14")}>{t("landing.how")}</a>
                     </div>
+                    <p className="text-sm text-[#636E72] mt-4">{t("landing.noSignup")}</p>
                 </motion.div>
-                
-                <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.8 }} className="mt-16 w-full max-w-5xl relative">
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#F4F7F6] to-transparent z-10 top-1/2" />
-                    <Image src="https://images.unsplash.com/photo-1445205170230-053b83016050?w=1200&q=80" alt="Clothing rail in a boutique" width={1200} height={400} priority sizes="(max-width: 1024px) 100vw, 1024px" className="rounded-t-[2rem] border-t-8 border-x-8 border-white shadow-2xl w-full object-cover h-[260px] sm:h-[400px] opacity-90" />
+                <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.6 }}>
+                    <PhoneMock />
                 </motion.div>
             </section>
 
-            <section id="features" className="py-24 bg-white px-6">
-                <div className="max-w-7xl mx-auto text-center">
-                    <h2 className="text-3xl md:text-4xl font-bold text-[#1A2E4C] mb-16" style={{ fontFamily: 'var(--font-montserrat)' }}>How It Works</h2>
-                    <div className="grid md:grid-cols-3 gap-10">
-                        {[
-                            { icon: <Camera className="w-8 h-8 text-[#A29BFE]" />, title: "1. Upload Photo", desc: "Our AI maps your body geometry instantly." },
-                            { icon: <Sparkles className="w-8 h-8 text-[#FF7F50]" />, title: "2. Virtual Try-On", desc: "See clothes rendered realistically on your digital twin." },
-                            { icon: <ShoppingBag className="w-8 h-8 text-[#1A2E4C]" />, title: "3. Shop The Look", desc: "Buy directly through our trusted retail partners." }
-                        ].map((feature, i) => (
-                            <motion.div key={i} whileHover={{ y: -5 }} className="bg-[#F4F7F6]/50 p-8 rounded-3xl border border-[#1A2E4C]/5">
-                                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-sm">{feature.icon}</div>
-                                <h3 className="text-xl font-bold text-[#1A2E4C] mb-3">{feature.title}</h3>
-                                <p className="text-[#636E72]">{feature.desc}</p>
-                            </motion.div>
+            <section id="how" className="bg-white py-20 px-4 sm:px-6 scroll-mt-16">
+                <div className="max-w-6xl mx-auto">
+                    <h2 className="text-3xl sm:text-4xl font-bold text-center mb-12" style={{ fontFamily: "var(--font-heading)" }}>{t("landing.howTitle")}</h2>
+                    <ol className="grid md:grid-cols-3 gap-6">
+                        {steps.map(({ icon: Icon, title, body }, i) => (
+                            <li key={title} className="bg-[#F4F7F6] rounded-3xl p-7">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <span className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-sm"><Icon className="w-6 h-6 text-[#FF7F50]" /></span>
+                                    <span className="text-sm font-bold text-[#636E72]">{i + 1}</span>
+                                </div>
+                                <h3 className="text-xl font-bold mb-2">{t(title)}</h3>
+                                <p className="text-[#636E72]">{t(body)}</p>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            </section>
+
+            <section className="py-20 px-4 sm:px-6">
+                <div className="max-w-6xl mx-auto">
+                    <h2 className="text-3xl sm:text-4xl font-bold text-center mb-12" style={{ fontFamily: "var(--font-heading)" }}>{t("landing.diffTitle")}</h2>
+                    <div className="grid sm:grid-cols-2 gap-6">
+                        {diffs.map(({ icon: Icon, title, body }) => (
+                            <div key={title} className="bg-white rounded-3xl p-7 border border-[#1A2E4C]/5 flex gap-4">
+                                <span className="w-12 h-12 shrink-0 rounded-2xl bg-[#1A2E4C] flex items-center justify-center"><Icon className="w-6 h-6 text-white" /></span>
+                                <div>
+                                    <h3 className="text-lg font-bold mb-1">{t(title)}</h3>
+                                    <p className="text-[#636E72]">{t(body)}</p>
+                                </div>
+                            </div>
                         ))}
                     </div>
                 </div>
             </section>
 
-            <section id="faq" className="py-24 bg-white px-6">
+            <section className="bg-white py-20 px-4 sm:px-6">
                 <div className="max-w-3xl mx-auto">
-                    <h2 className="text-3xl md:text-4xl font-bold text-[#1A2E4C] text-center mb-12" style={{ fontFamily: 'var(--font-montserrat)' }}>FAQ</h2>
-                    <div className="space-y-4">
-                        {[
-                            { q: "What happens to my photo?", a: "Your profile and photo are saved in your browser, not on our servers. To analyse your shape and render try-ons, the photo is sent to our AI engine and to Google's Gemini image model, and isn't stored by our engine. See our Privacy page for details." },
-                            { q: "How accurate is the body shape?", a: "We estimate your shape from your silhouette in a front-facing, full-body photo. It's a starting point, not a tape measure: loose clothing, poses and camera angles affect it, so you can always change it yourself." },
-                            { q: "How realistic are the try-ons?", a: "Try-ons are AI-generated previews of how an item could look on you. Colours, fit and details can differ from the real garment, so check the retailer's size guide before you buy." }
-                        ].map((faq, i) => (
-                            <div key={i} className="border border-[#1A2E4C]/10 rounded-2xl overflow-hidden">
-                                <button type="button" aria-expanded={openFaq === i} onClick={() => setOpenFaq(openFaq === i ? null : i)} className="w-full flex justify-between items-center p-6 bg-[#F4F7F6]/30 hover:bg-[#F4F7F6] text-left">
-                                    <span className="font-bold text-[#1A2E4C]">{faq.q}</span>
-                                    <ChevronDown className={`w-5 h-5 text-[#636E72] transition-transform ${openFaq === i ? 'rotate-180' : ''}`} />
+                    <h2 className="text-3xl sm:text-4xl font-bold text-center mb-10" style={{ fontFamily: "var(--font-heading)" }}>{t("landing.faq")}</h2>
+                    <div className="space-y-3">
+                        {faqs.map((n, i) => (
+                            <div key={n} className="border border-[#1A2E4C]/10 rounded-2xl overflow-hidden">
+                                <button type="button" aria-expanded={openFaq === i} onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                                    className="w-full flex justify-between items-center gap-4 p-5 text-start font-bold hover:bg-[#F4F7F6]">
+                                    {t(`faq.q${n}`)}
+                                    <ChevronDown className={`w-5 h-5 shrink-0 text-[#636E72] transition-transform ${openFaq === i ? "rotate-180" : ""}`} />
                                 </button>
-                                <AnimatePresence>
+                                <AnimatePresence initial={false}>
                                     {openFaq === i && (
-                                        // Added key here to prevent Turbopack panics!
-                                        <motion.div key={`faq-content-${i}`} initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
-                                            <p className="p-6 pt-0 text-[#636E72]">{faq.a}</p>
+                                        <motion.div key="a" initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
+                                            <p className="px-5 pb-5 text-[#636E72]">{t(`faq.a${n}`)}</p>
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
@@ -106,6 +158,13 @@ export default function LandingPage() {
                     </div>
                 </div>
             </section>
+
+            <section className="py-20 px-4 sm:px-6 text-center">
+                <h2 className="text-3xl sm:text-4xl font-bold mb-4" style={{ fontFamily: "var(--font-heading)" }}>{t("landing.finalTitle")}</h2>
+                <p className="text-[#636E72] mb-8">{t("landing.finalBody")}</p>
+                <Link href={startHref} className={buttonClass("accent", "text-lg !min-h-14 px-8")}>{t("landing.cta")} <ArrowRight className="w-5 h-5 rtl:rotate-180" /></Link>
+            </section>
+
             <SiteFooter />
         </div>
     );
