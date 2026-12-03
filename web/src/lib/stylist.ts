@@ -128,11 +128,14 @@ function pickBest(pool: Item[], base: Item[], ctx: StyleContext, seed: number): 
     return best;
 }
 
+/** Shoes worn without socks. */
+const OPEN_SHOES = new Set(["sandals", "arabic-sandals", "slides", "flip-flops", "heels", "block-heels", "kitten-heels", "mules", "wedges", "ballet-flats", "espadrilles", "platform-shoes", "slippers"]);
+
 export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit = 5): Outfit[] {
     const ok = items.filter((i) => modestOk(i, ctx.profile.modest));
     const by = (c: Category) => ok.filter((i) => i.category === c);
     const tops = by("top"), bottoms = by("bottom"), dresses = by("dress");
-    const outers = by("outer"), shoes = by("shoes"), headwear = by("headwear");
+    const outers = by("outer"), shoes = by("shoes"), socks = by("socks"), headwear = by("headwear");
 
     const bases: Item[][] = [...dresses.map((d) => [d])];
     for (const t of tops) for (const b of bottoms) bases.push([t, b]);
@@ -146,6 +149,11 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         }
         const sh = pickBest(shoes, chosen, ctx, seed);
         if (sh) chosen.push(sh);
+        // Socks only with closed shoes.
+        if (sh && !OPEN_SHOES.has(sh.type ?? "")) {
+            const so = pickBest(socks, chosen, ctx, seed);
+            if (so) chosen.push(so);
+        }
         if (ctx.profile.headwear === "always" || (ctx.profile.headwear === "cold" && ctx.band === "cold")) {
             const h = pickBest(headwear, chosen, ctx, seed);
             if (h) chosen.push(h);
@@ -262,6 +270,7 @@ export function describe(item: Item): string {
         dress: item.longLength ? "long dress" : "dress",
         outer: item.warmth === 3 ? "warm coat" : "light jacket",
         shoes: "shoes",
+        socks: "socks",
         headwear: "scarf or head covering",
     };
     const kind = garmentType(item.type)?.en.toLowerCase() ?? names[item.category];

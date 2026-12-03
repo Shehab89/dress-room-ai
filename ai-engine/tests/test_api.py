@@ -73,6 +73,22 @@ def test_tryon_returns_engine_media_type():
     assert r.content == b"PNGDATA"
 
 
+def test_tryon_passes_garment_photos_and_person():
+    with patch("routes.tryon.generate_virtual_tryon", return_value=(b"IMG", "image/png")) as gen:
+        r = client.post(
+            "/api/tryon/generate",
+            files=[
+                ("file", ("me.jpg", jpeg_bytes(), "image/jpeg")),
+                ("garments", ("g1.jpg", jpeg_bytes(), "image/jpeg")),
+                ("garments", ("g2.jpg", jpeg_bytes(), "image/jpeg")),
+            ],
+            data={"garment_prompt": "jeans; tee", "person": "man, about 40"},
+        )
+    assert r.status_code == 200
+    args = gen.call_args.args
+    assert len(args[2]) == 2 and args[3] == "man, about 40"
+
+
 def test_tryon_not_configured_is_503(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     r = client.post(

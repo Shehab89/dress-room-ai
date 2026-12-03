@@ -1,7 +1,7 @@
 // Core types and reference data for the wardrobe stylist.
 
-export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "headwear";
-export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "headwear"];
+export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "socks" | "headwear";
+export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "socks", "headwear"];
 
 /** 1 = light / casual, 2 = medium / smart, 3 = warm / dressy */
 export type Level = 1 | 2 | 3;
@@ -99,6 +99,10 @@ export interface Profile {
     city: { name: string; lat: number; lon: number } | null;
     budget: number; // max euros per item
     photo?: string; // optional full-body photo for AI previews
+    /** Optional, for the AI preview: age is worked out from it. */
+    birthYear?: number;
+    /** Optional, in cm, for the AI preview. */
+    heightCm?: number;
     onboarded: boolean;
     /** Google Calendar permission was given once, so the button reads "Update". */
     calendarLinked?: boolean;
@@ -193,6 +197,7 @@ export function defaultsFor(category: Category): Pick<Item, "warmth" | "formalit
         case "bottom": return { warmth: 2, formality: 1, longSleeves: false, longLength: true };
         case "shoes": return { warmth: 2, formality: 1, longSleeves: false, longLength: false };
         case "headwear": return { warmth: 2, formality: 2, longSleeves: false, longLength: false };
+        case "socks": return { warmth: 1, formality: 1, longSleeves: false, longLength: false };
         default: return { warmth: 2, formality: 1, longSleeves: true, longLength: false };
     }
 }

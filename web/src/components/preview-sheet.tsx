@@ -6,12 +6,13 @@ import { useStore } from "@/lib/store";
 import { generateTryOn, AiEngineError } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
+import { personSummary } from "@/lib/sizes";
 import type { Item } from "@/lib/wardrobe";
 import { Button, Sheet, buttonClass } from "./ui-kit";
 
 /** "See it on me": AI image of the user wearing the outfit (needs the AI engine). */
 export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: Item[] }) {
-    const { t, lang, profile, updateProfile } = useStore();
+    const { t, lang, profile, updateProfile, items: wardrobe } = useStore();
     const fileRef = useRef<HTMLInputElement>(null);
     const [result, setResult] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
@@ -35,8 +36,16 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         abortRef.current = ctrl;
         setLoading(true); setError(null); setResult(null);
         try {
-            const prompt = items.map(describe).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
-            const blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal);
+            // Pieces with a photo are sent as pictures so the AI copies the real garment;
+            // the text lists them in the same order, then the rest.
+            const withPhoto = items.filter((i) => i.photo).slice(0, 6);
+            const ordered = [...withPhoto, ...items.filter((i) => !withPhoto.includes(i))];
+            const prompt = ordered.map(describe).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
+            const garments = await Promise.all(withPhoto.map((i) => dataUrlToBlob(i.photo!)));
+            const blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal, {
+                garments,
+                person: personSummary(profile, wardrobe),
+            });
             setResult(URL.createObjectURL(blob));
         } catch (e) {
             if ((e as Error).name === "AbortError") return;

@@ -9,7 +9,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/tryon", tags=["Virtual Try-On"])
 
-MAX_PROMPT_LENGTH = 500
+MAX_PROMPT_LENGTH = 800
+MAX_PERSON_LENGTH = 300
+MAX_GARMENTS = 6
 
 
 # Sync endpoint: the outbound HTTP call is blocking, so it runs in the thread pool.
@@ -17,8 +19,15 @@ MAX_PROMPT_LENGTH = 500
 def process_virtual_tryon(
     file: UploadFile = File(...),
     garment_prompt: str = Form(...),
+    garments: list[UploadFile] = File(default=[]),
+    person: str = Form(""),
 ):
-    """Render the described garment onto the user's photo and return the image."""
+    """Full-length photo of the user, standing, wearing the outfit.
+
+    `garments` are optional photos of the outfit's pieces (in the order of
+    `garment_prompt`); `person` is optional context such as gender, age, height
+    and usual sizes.
+    """
     prompt = garment_prompt.strip()
     if not prompt:
         raise HTTPException(status_code=400, detail="Please describe the clothing to try on.")
@@ -30,9 +39,13 @@ def process_virtual_tryon(
 
     # Normalise to an upright, reasonably sized JPEG; the engine expects JPEG.
     image_bytes = to_jpeg(load_image(read_upload(file)))
+    if len(garments) > MAX_GARMENTS:
+        raise HTTPException(status_code=400, detail=f"Too many garment photos (max {MAX_GARMENTS}).")
+    garment_bytes = [to_jpeg(load_image(read_upload(g))) for g in garments]
+    person = person.strip()[:MAX_PERSON_LENGTH]
 
     try:
-        content, media_type = generate_virtual_tryon(image_bytes, prompt)
+        content, media_type = generate_virtual_tryon(image_bytes, prompt, garment_bytes, person)
     except HTTPException:
         raise
     except Exception:

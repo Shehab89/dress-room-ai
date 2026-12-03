@@ -54,10 +54,17 @@ export async function analyzeBody(photo: Blob, signal?: AbortSignal): Promise<Bo
     return json.data as BodyMetrics;
 }
 
-export async function generateTryOn(photo: Blob, garmentPrompt: string, signal?: AbortSignal): Promise<Blob> {
+export async function generateTryOn(
+    photo: Blob,
+    garmentPrompt: string,
+    signal?: AbortSignal,
+    extra: { garments?: Blob[]; person?: string } = {},
+): Promise<Blob> {
     const form = new FormData();
     form.append("file", photo, "photo.jpg");
     form.append("garment_prompt", garmentPrompt);
+    extra.garments?.forEach((g, i) => form.append("garments", g, `garment-${i}.jpg`));
+    if (extra.person) form.append("person", extra.person);
     const response = await post("/api/tryon/generate", form, signal);
     return response.blob();
 }

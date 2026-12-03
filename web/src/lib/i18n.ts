@@ -46,7 +46,7 @@ const en = {
     "common.close": "Close", "common.and": " and ", "common.saveError": "Your phone's storage is full, so the last change wasn't saved. Try removing a few photos.",
     "footer.privacy": "Privacy", "footer.start": "Get started",
 
-    "cat.top": "Top", "cat.bottom": "Trousers / skirt", "cat.dress": "Dress / jumpsuit", "cat.outer": "Jacket / coat", "cat.shoes": "Shoes", "cat.headwear": "Scarf / hat",
+    "cat.top": "Top", "cat.bottom": "Trousers / skirt", "cat.dress": "Dress / thobe / jumpsuit", "cat.outer": "Jacket / coat", "cat.shoes": "Shoes", "cat.socks": "Socks / tights", "cat.headwear": "Scarf / hat / head cover",
     "color.black": "Black", "color.white": "White", "color.grey": "Grey", "color.navy": "Navy", "color.beige": "Beige", "color.camel": "Camel",
     "color.brown": "Brown", "color.denim": "Denim", "color.olive": "Olive", "color.green": "Green", "color.blue": "Blue", "color.burgundy": "Burgundy",
     "color.red": "Red", "color.pink": "Pink", "color.yellow": "Yellow", "color.purple": "Purple",
@@ -129,7 +129,10 @@ const en = {
     "preview.photoAlt": "Your photo", "preview.resultAlt": "AI image of you wearing the outfit",
 
     "prefs.modest": "Prefer more coverage", "prefs.modestHint": "Only suggest long sleeves and full-length trousers, skirts and dresses.",
-    "prefs.wear": "Show me clothes for", "wear.women": "Women", "wear.men": "Men", "wear.all": "Everyone",
+    "prefs.wear": "I am", "wear.women": "A woman", "wear.men": "A man", "wear.all": "Rather not say",
+    "me.about": "About you", "me.aboutHint": "Used only to make the \"See it on me\" picture look like you. Stays on this phone.", "me.birthYear": "Year of birth", "me.height": "Height (cm)", "me.age": "{n} years",
+    "me.usualSizes": "Your sizes", "me.usualSizesHint": "Worked out from the sizes on your clothes.", "me.noUsualSizes": "Add the size when you add clothes, and your sizes will show here.",
+    "size.tops": "Tops", "size.bottoms": "Trousers / skirts", "size.dresses": "Dresses / thobes", "size.outer": "Jackets / coats", "size.shoes": "Shoes",
     "prefs.headwear": "Scarves and hats", "prefs.headwearHint": "Choose \"Always\" if you wear a cap, turban, hijab or headscarf every day.",
     "headwear.cold": "When it's cold", "headwear.always": "Always", "headwear.never": "Never",
     "vibe.sporty": "Sporty",
@@ -226,7 +229,7 @@ const ar: Record<TKey, string> = {
     "common.close": "إغلاق", "common.and": " و", "common.saveError": "مساحة التخزين في جهازك ممتلئة، لذلك لم يُحفظ آخر تغيير. جرّب حذف بعض الصور.",
     "footer.privacy": "الخصوصية", "footer.start": "ابدأ الآن",
 
-    "cat.top": "قطعة علوية", "cat.bottom": "بنطلون / تنورة", "cat.dress": "فستان / جمبسوت", "cat.outer": "جاكيت / معطف", "cat.shoes": "حذاء", "cat.headwear": "وشاح / قبعة",
+    "cat.top": "قطعة علوية", "cat.bottom": "بنطلون / تنورة", "cat.dress": "فستان / ثوب / جلابية", "cat.outer": "جاكيت / معطف", "cat.shoes": "حذاء", "cat.socks": "جوارب", "cat.headwear": "وشاح / قبعة / غطاء رأس",
     "color.black": "أسود", "color.white": "أبيض", "color.grey": "رمادي", "color.navy": "كحلي", "color.beige": "بيج", "color.camel": "جملي",
     "color.brown": "بني", "color.denim": "جينز", "color.olive": "زيتي", "color.green": "أخضر", "color.blue": "أزرق", "color.burgundy": "عنابي",
     "color.red": "أحمر", "color.pink": "وردي", "color.yellow": "أصفر", "color.purple": "بنفسجي",
@@ -309,7 +312,10 @@ const ar: Record<TKey, string> = {
     "preview.photoAlt": "صورتك", "preview.resultAlt": "صورة بالذكاء الاصطناعي لك وأنت تلبس الإطلالة",
 
     "prefs.modest": "أفضّل تغطية أكثر", "prefs.modestHint": "اقترح فقط أكماماً طويلة وبناطيل وتنانير وفساتين بطول كامل.",
-    "prefs.wear": "أرني ملابس", "wear.women": "نسائية", "wear.men": "رجالية", "wear.all": "للجميع",
+    "prefs.wear": "أنا", "wear.women": "امرأة", "wear.men": "رجل", "wear.all": "أفضّل ألا أحدد",
+    "me.about": "عنك", "me.aboutHint": "تُستخدم فقط عشان صورة \"شوفها عليّ\" تطلع شبهك. تبقى على جوالك.", "me.birthYear": "سنة الميلاد", "me.height": "الطول (سم)", "me.age": "{n} سنة",
+    "me.usualSizes": "مقاساتك", "me.usualSizesHint": "محسوبة من مقاسات ملابسك.", "me.noUsualSizes": "أضف المقاس لما تضيف ملابسك، وتظهر مقاساتك هنا.",
+    "size.tops": "القطع العلوية", "size.bottoms": "بنطلونات / تنانير", "size.dresses": "فساتين / أثواب", "size.outer": "جاكيتات / معاطف", "size.shoes": "أحذية",
     "prefs.headwear": "الأوشحة والقبعات", "prefs.headwearHint": "اختر \"دائماً\" إذا كنت تلبس قبعة أو عمامة أو حجاباً أو غطاء رأس كل يوم.",
     "headwear.cold": "عندما يكون الجو بارداً", "headwear.always": "دائماً", "headwear.never": "أبداً",
     "vibe.sporty": "رياضي",

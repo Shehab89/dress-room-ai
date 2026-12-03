@@ -31,7 +31,7 @@ export default function ShopPage() {
 
             <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
                 <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("wardrobe.all")}</Chip>
-                {CATEGORIES.filter((c) => c !== "headwear" || profile.headwear !== "never").filter((c) => c !== "dress" || profile.wear !== "men").map((c) => <Chip key={c} selected={filter === c} onClick={() => setFilter(c)}>{t(`cat.${c}`)}</Chip>)}
+                {CATEGORIES.filter((c) => c !== "headwear" || profile.headwear !== "never").map((c) => <Chip key={c} selected={filter === c} onClick={() => setFilter(c)}>{t(`cat.${c}`)}</Chip>)}
             </div>
 
             {items.length > 0 && ideas.length === 0 && (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
+import { ageFrom, usualSizes } from "@/lib/sizes";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
 import { Button, Card } from "@/components/ui-kit";
 
@@ -12,6 +13,10 @@ export default function MePage() {
     const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
     const fileRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
+
+    const thisYear = new Date().getFullYear();
+    const age = ageFrom(profile.birthYear);
+    const usual = usualSizes(items);
 
     // Sizes the user has entered, grouped by brand: the basis for size advice.
     const sizes = new Map<string, string[]>();
@@ -37,6 +42,46 @@ export default function MePage() {
                         <Button variant={lang === "en" ? "primary" : "outline"} onClick={() => setLang("en")}>English</Button>
                         <Button variant={lang === "ar" ? "primary" : "outline"} onClick={() => setLang("ar")}>العربية</Button>
                     </div>
+                </div>
+            </Card>
+
+            <Card className="space-y-4">
+                <div>
+                    <h2 className="text-lg font-bold">{t("me.about")}</h2>
+                    <p className="text-sm text-[#636E72] mt-1">{t("me.aboutHint")}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                        <span className="text-sm font-semibold">{t("me.birthYear")}</span>
+                        <input type="number" inputMode="numeric" min={thisYear - 100} max={thisYear - 5} placeholder="1990"
+                            value={profile.birthYear ?? ""}
+                            onChange={(e) => updateProfile({ birthYear: e.target.value ? Number(e.target.value) : undefined })}
+                            className="mt-1 w-full min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                        {age !== undefined && <span className="text-xs text-[#636E72]">{t("me.age", { n: age })}</span>}
+                    </label>
+                    <label className="block">
+                        <span className="text-sm font-semibold">{t("me.height")}</span>
+                        <input type="number" inputMode="numeric" min={100} max={230} placeholder="170"
+                            value={profile.heightCm ?? ""}
+                            onChange={(e) => updateProfile({ heightCm: e.target.value ? Number(e.target.value) : undefined })}
+                            className="mt-1 w-full min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                    </label>
+                </div>
+                <div>
+                    <p className="text-sm font-semibold">{t("me.usualSizes")}</p>
+                    {usual.length ? (
+                        <>
+                            <ul className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                {usual.map((u) => (
+                                    <li key={u.group} className="rounded-xl bg-[#F4F7F6] px-3 py-2">
+                                        <span className="block text-xs text-[#636E72]">{t(`size.${u.group}`)}</span>
+                                        <span className="font-bold">{u.size}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="text-xs text-[#636E72] mt-2">{t("me.usualSizesHint")}</p>
+                        </>
+                    ) : <p className="text-sm text-[#636E72] mt-1">{t("me.noUsualSizes")}</p>}
                 </div>
             </Card>
 

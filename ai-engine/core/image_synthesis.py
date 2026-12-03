@@ -24,13 +24,30 @@ MAX_ATTEMPTS = 2
 RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
-def build_tryon_instruction(garment_prompt: str) -> str:
+def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: int = 0) -> str:
+    """Instruction for a full-length, standing "model shot" of the user in the outfit.
+
+    The first image is the user. Any further images are photos of the user's own
+    garments, in the same order as they are listed in `garment_prompt`.
+    """
+    refs = (
+        f" The next {n_garments} image{'s are photos' if n_garments > 1 else ' is a photo'} of the exact "
+        "garment" + ("s" if n_garments > 1 else "") + " to dress them in: copy each garment's colour, "
+        "pattern, print, logo, fabric and cut faithfully."
+        if n_garments
+        else ""
+    )
+    who = f" About the person: {person}." if person else ""
     return (
-        "Virtual try-on. Edit this photo so the person is wearing "
-        f"{garment_prompt}. Keep the person's face, hair, skin tone, body shape, "
-        "pose, and the background exactly the same. Change only the clothing, "
-        "make it fit naturally with realistic fabric, folds and lighting, and "
-        "keep the same framing and aspect ratio."
+        "Fashion lookbook photo. The first image shows the person to dress." + refs + who + " "
+        f"Outfit: {garment_prompt}. "
+        "Create a full-length photo of this same person standing upright like a fashion model, "
+        "relaxed natural pose, facing the camera, whole body visible from the top of the head to the shoes, "
+        "never sitting, never cropped. Keep their face, hair, skin tone, age, body shape and "
+        "proportions exactly as in the photo, so it is clearly them. Every garment must fit the way "
+        "it would at their size: realistic drape, folds and length on their body, not idealised. "
+        "Plain light studio background, soft even lighting, sharp focus, photorealistic, "
+        "no text or watermark. Portrait 3:4 framing."
     )
 
 
@@ -124,13 +141,13 @@ def post_gemini(model: str, body: dict, what: str) -> dict:
     raise HTTPException(status_code=502, detail=f"Could not reach the {what}.")
 
 
-def _call_image_model(parts: list[dict], what: str) -> tuple[bytes, str]:
+def _call_image_model(parts: list[dict], what: str, aspect_ratio: str | None = None) -> tuple[bytes, str]:
     """Send parts to the Gemini image model and return the first image it answers with."""
     model = os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
-    body = {
-        "contents": [{"parts": parts}],
-        "generationConfig": {"responseModalities": ["IMAGE"]},
-    }
+    config: dict = {"responseModalities": ["IMAGE"]}
+    if aspect_ratio:
+        config["imageConfig"] = {"aspectRatio": aspect_ratio}
+    body = {"contents": [{"parts": parts}], "generationConfig": config}
     payload = post_gemini(model, body, what)
     image = _extract_image(payload)
     if image is None:
@@ -149,15 +166,20 @@ def image_part(jpeg: bytes) -> dict:
     return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode("ascii")}}
 
 
-def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tuple[bytes, str]:
-    """Render the described garment onto the user's photo (JPEG bytes).
+def generate_virtual_tryon(
+    user_image_bytes: bytes,
+    garment_prompt: str,
+    garment_images: list[bytes] | None = None,
+    person: str = "",
+) -> tuple[bytes, str]:
+    """Full-length photo of the user wearing the outfit (all inputs JPEG bytes).
 
     Returns the generated image bytes and their media type.
     """
-    return _call_image_model(
-        [{"text": build_tryon_instruction(garment_prompt)}, image_part(user_image_bytes)],
-        "try-on engine",
-    )
+    garment_images = garment_images or []
+    parts = [{"text": build_tryon_instruction(garment_prompt, person, len(garment_images))}, image_part(user_image_bytes)]
+    parts += [image_part(g) for g in garment_images]
+    return _call_image_model(parts, "try-on engine", aspect_ratio="3:4")
 
 
 def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:

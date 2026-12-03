@@ -45,6 +45,19 @@ def test_sends_json_with_key_and_image():
     assert base64.b64decode(parts[1]["inline_data"]["data"]) == b"JPEG"
 
 
+def test_tryon_full_body_with_garment_photos_and_person():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
+        generate_virtual_tryon(b"ME", "blue jeans; white T-shirt", [b"G1", b"G2"], "woman, about 30, 168 cm")
+    body = post.call_args.kwargs["json"]
+    parts = body["contents"][0]["parts"]
+    text = parts[0]["text"]
+    assert "standing" in text and "head to the shoes" in text and "never sitting" in text
+    assert "woman, about 30, 168 cm" in text
+    assert "next 2 images" in text
+    assert [base64.b64decode(p["inline_data"]["data"]) for p in parts[1:]] == [b"ME", b"G1", b"G2"]
+    assert body["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4"}
+
+
 def test_accepts_snake_case_response():
     with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload(key="inline_data"))):
         assert generate_virtual_tryon(b"JPEG", "x")[0] == b"IMG"
