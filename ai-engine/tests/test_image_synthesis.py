@@ -95,6 +95,13 @@ def test_no_free_quota_is_402():
     assert "billing" in exc.value.detail
 
 
+def test_no_prepaid_credit_is_402():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(402, {"error": {"message": "Your prepayment credits are depleted."}})):
+        with pytest.raises(HTTPException) as exc:
+            generate_virtual_tryon(b"JPEG", "x")
+    assert exc.value.status_code == 402
+
+
 def test_timeout_twice_is_504():
     with patch.object(image_synthesis.requests, "post", side_effect=requests.Timeout()):
         with pytest.raises(HTTPException) as exc:

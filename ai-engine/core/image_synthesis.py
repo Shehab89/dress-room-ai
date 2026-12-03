@@ -95,6 +95,12 @@ def post_gemini(model: str, body: dict, what: str) -> dict:
             logger.warning("Gemini returned %d, retrying", response.status_code)
             continue
 
+        if response.status_code == 402 or (response.status_code == 429 and _needs_billing(response.text)):
+            logger.warning("Gemini needs billing or credits for %s: %s", model, response.text[:300])
+            raise HTTPException(
+                status_code=402,
+                detail=f"The {what} needs billing turned on for the Google AI account.",
+            )
         if response.status_code == 429:
             if _needs_billing(response.text):
                 logger.warning("Gemini quota is 0 on the free tier for %s", model)
