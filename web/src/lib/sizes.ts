@@ -45,13 +45,16 @@ export function ageFrom(birthYear?: number, now = new Date()): number | undefine
 }
 
 /** Short English description of the person for the AI try-on (never shown to the user). */
-export function personSummary(profile: Pick<Profile, "wear" | "birthYear" | "heightCm">, items: Item[]): string {
+export function personSummary(profile: Pick<Profile, "wear" | "birthYear" | "heightCm" | "shoulderCm" | "chestCm" | "waistCm">, items: Item[]): string {
     const parts: string[] = [];
     if (profile.wear === "women") parts.push("woman");
     else if (profile.wear === "men") parts.push("man");
     const age = ageFrom(profile.birthYear);
     if (age) parts.push(`about ${age} years old`);
     if (profile.heightCm) parts.push(`${profile.heightCm} cm tall`);
+    if (profile.shoulderCm) parts.push(`shoulders ${profile.shoulderCm} cm wide`);
+    if (profile.chestCm) parts.push(`chest ${profile.chestCm} cm`);
+    if (profile.waistCm) parts.push(`waist ${profile.waistCm} cm`);
     const sizes = usualSizes(items).map((s) => `${s.group} ${s.size}`);
     if (sizes.length) parts.push(`usually wears size ${sizes.join(", ")}`);
     return parts.join(", ");

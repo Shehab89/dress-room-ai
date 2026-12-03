@@ -6,7 +6,7 @@ import requests
 from fastapi import HTTPException
 
 from core import image_synthesis
-from core.image_synthesis import generate_virtual_tryon
+from core.image_synthesis import build_tryon_instruction, clean_product_photo, generate_virtual_tryon
 
 
 def fake_response(status=200, json_body=None):
@@ -22,6 +22,7 @@ def fake_response(status=200, json_body=None):
 def api_key(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.delenv("GEMINI_IMAGE_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_CLEAN_MODEL", raising=False)
 
 
 def image_payload(data=b"IMG", key="inlineData"):
@@ -153,3 +154,25 @@ def test_clean_photo_missing_key_names_feature(monkeypatch):
     with pytest.raises(HTTPException) as err:
         clean_product_photo(b"JPEG")
     assert err.value.status_code == 503 and "photo clean-up" in err.value.detail
+
+
+def test_clean_photo_uses_cheaper_model():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
+        assert clean_product_photo(b"JPEG", "red top")[0] == b"IMG"
+    assert "gemini-2.5-flash-image:generateContent" in post.call_args.args[0]
+
+
+def test_clean_photo_falls_back_to_main_model_when_cheap_one_is_gone():
+    gone = fake_response(status=404, json_body={"error": "model not found"})
+    ok = fake_response(json_body=image_payload())
+    with patch.object(image_synthesis.requests, "post", side_effect=[gone, ok]) as post:
+        assert clean_product_photo(b"JPEG")[0] == b"IMG"
+    assert "gemini-3.1-flash-image:generateContent" in post.call_args.args[0]
+
+
+def test_tryon_pose_follows_gender():
+    women = build_tryon_instruction("black dress", "woman", 0, "women")
+    men = build_tryon_instruction("navy suit", "man", 0, "men")
+    assert "feminine fashion-model pose" in women and "masculine" not in women
+    assert "masculine fashion-model stance" in men and "feminine" not in men
+    assert "shoulder width" in men

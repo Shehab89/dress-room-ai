@@ -67,6 +67,30 @@ export default function MePage() {
                             className="mt-1 w-full min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
                     </label>
                 </div>
+                <div className="grid grid-cols-3 gap-3">
+                    <label className="block">
+                        <span className="text-sm font-semibold">{t("me.shoulders")}</span>
+                        <input type="number" inputMode="numeric" min={30} max={70} placeholder="46"
+                            value={profile.shoulderCm ?? ""}
+                            onChange={(e) => updateProfile({ shoulderCm: e.target.value ? Number(e.target.value) : undefined })}
+                            className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                    </label>
+                    <label className="block">
+                        <span className="text-sm font-semibold">{t("me.chest")}</span>
+                        <input type="number" inputMode="numeric" min={60} max={160} placeholder="100"
+                            value={profile.chestCm ?? ""}
+                            onChange={(e) => updateProfile({ chestCm: e.target.value ? Number(e.target.value) : undefined })}
+                            className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                    </label>
+                    <label className="block">
+                        <span className="text-sm font-semibold">{t("me.waist")}</span>
+                        <input type="number" inputMode="numeric" min={50} max={160} placeholder="84"
+                            value={profile.waistCm ?? ""}
+                            onChange={(e) => updateProfile({ waistCm: e.target.value ? Number(e.target.value) : undefined })}
+                            className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                    </label>
+                    <p className="col-span-3 text-xs text-[#636E72]">{t("me.measureHint")}</p>
+                </div>
                 <div>
                     <p className="text-sm font-semibold">{t("me.usualSizes")}</p>
                     {usual.length ? (

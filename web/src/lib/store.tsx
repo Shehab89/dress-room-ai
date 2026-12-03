@@ -84,10 +84,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const setLang = useCallback((l: Lang) => { setLangState(l); write(KEYS.lang, l); }, []);
 
     const t = useCallback((key: string, vars?: Record<string, string | number>) => {
-        let s = (dict[lang] as Record<string, string>)[key] ?? (dict.en as Record<string, string>)[key] ?? key;
+        // Category names follow who the clothes are for ("Thobe / jalabiya" for men).
+        const gk = key.startsWith("cat.") && profile.wear !== "all" ? `${key}.${profile.wear}` : "";
+        const d = dict[lang] as Record<string, string>, en = dict.en as Record<string, string>;
+        let s = (gk && (d[gk] ?? en[gk])) || d[key] || en[key] || key;
         if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
         return s;
-    }, [lang]);
+    }, [lang, profile.wear]);
 
     const label = useCallback((item: Pick<Item, "name" | "color" | "category" | "type">) => {
         if (item.name) return item.name;

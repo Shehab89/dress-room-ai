@@ -7,7 +7,7 @@ import materials from "@/data/materials.json";
 import patterns from "@/data/patterns.json";
 import sizes from "@/data/sizes.json";
 import brands from "@/data/brands.json";
-import type { Category, Item, Level, Wear } from "./wardrobe";
+import type { Category, ColorId, Item, Level, Wear } from "./wardrobe";
 
 type Lang = "en" | "ar";
 type For = "women" | "men" | "all";
@@ -29,6 +29,8 @@ export interface GarmentType {
     material: string;
     /** The Arabic noun is feminine, so the colour takes its feminine form (كنزة رمادية). */
     arFem?: boolean;
+    /** Colours this piece usually comes in (accessories: gold or silver jewellery…). */
+    colors?: ColorId[];
 }
 
 export interface Material { id: string; en: string; ar: string; /** -1 cooler, +1 warmer than the type's default. */ warmthShift: number }
@@ -81,7 +83,7 @@ export function sizeSystemsFor(cat: Category, typeId: string | undefined, wear: 
     const g = garmentType(typeId);
     const eu: SizeSystemId = g?.for === "women" || wear === "women" ? "eu_women" : g?.for === "men" || wear === "men" ? "eu_men" : "eu_women";
     const main: SizeSystemId =
-        g?.sizes === "eu" ? eu : g?.sizes ?? (cat === "shoes" ? "shoes" : cat === "headwear" ? "one" : "letter");
+        g?.sizes === "eu" ? eu : g?.sizes ?? (cat === "shoes" ? "shoes" : cat === "headwear" || cat === "accessory" ? "one" : "letter");
     const extra: SizeSystemId[] = main === "shoes" || main === "one" ? [] : main === "letter" ? [eu] : ["letter"];
     if (main === "jeans") extra.push(eu);
     return [main, ...extra];

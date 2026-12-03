@@ -55,7 +55,7 @@ export function modestOk(item: Item, modest: boolean): boolean {
 
 function warmthScore(item: Item, band: TempBand): number {
     const ideal = { cold: 3, cool: 2, mild: 2, hot: 1 }[band];
-    if (item.category === "shoes" || item.category === "headwear") return 0;
+    if (item.category === "shoes" || item.category === "headwear" || (item.category === "accessory" && item.warmth < 3)) return 0;
     return -Math.abs(item.warmth - ideal) * (band === "hot" || band === "cold" ? 2 : 1);
 }
 
@@ -139,7 +139,7 @@ function rankOutfits(items: Item[], ctx: StyleContext, seed = 0, must?: Item): O
     const ok = items.filter((i) => modestOk(i, ctx.profile.modest));
     const by = (c: Category) => (must?.category === c ? [must] : ok.filter((i) => i.category === c));
     const tops = by("top"), bottoms = by("bottom"), dresses = must && must.category !== "dress" ? ok.filter((i) => i.category === "dress") : by("dress");
-    const outers = by("outer"), shoes = by("shoes"), socks = by("socks"), headwear = by("headwear");
+    const outers = by("outer"), shoes = by("shoes"), socks = by("socks"), headwear = by("headwear"), accessories = by("accessory");
 
     let bases: Item[][] = [...dresses.map((d) => [d])];
     for (const t of tops) for (const b of bottoms) bases.push([t, b]);
@@ -164,6 +164,9 @@ function rankOutfits(items: Item[], ctx: StyleContext, seed = 0, must?: Item): O
             const h = pickBest(headwear, chosen, ctx, seed);
             if (h) chosen.push(h);
         }
+        // One finishing accessory (watch, belt, bag…) when it suits the look.
+        const a = pickBest(accessories.filter((x) => suitsWeather(x, ctx.band)), chosen, ctx, seed);
+        if (a && (must?.category === "accessory" || itemScore(a, ctx) > -1)) chosen.push(a);
 
         let score = chosen.reduce((s, i) => s + itemScore(i, ctx), 0) / chosen.length;
         score += outfitColorScore(chosen.map((i) => i.color), ctx.mood);
@@ -228,6 +231,7 @@ export function suitsWeather(item: Item, band: TempBand): boolean {
         return band === "hot" ? item.warmth <= 2 : band === "cold" ? !open : !(open && band === "cool");
     }
     if (item.category === "socks") return band === "cold" ? item.warmth >= 2 : band !== "hot" || item.warmth === 1;
+    if (item.category === "accessory") return item.warmth < 3 || band === "cold" || band === "cool";
     if (item.category === "headwear") return band === "cold" ? item.warmth >= 2 : band === "hot" ? item.warmth === 1 : true;
     if (item.category === "outer") return band === "cold" ? item.warmth === 3 : band === "cool" ? item.warmth >= 2 : band === "mild" ? item.warmth <= 2 : false;
     const ideal = { cold: 3, cool: 2, mild: 2, hot: 1 }[band];
@@ -311,10 +315,12 @@ export function describe(item: Item): string {
         shoes: "shoes",
         socks: "socks",
         headwear: "scarf or head covering",
+        accessory: "accessory",
     };
     const kind = garmentType(item.type)?.en.toLowerCase() ?? names[item.category];
     const extras = [pattern(item.pattern)?.en.toLowerCase(), material(item.material)?.en.toLowerCase()].filter(Boolean).join(" ");
     const color = item.color === "multi" ? "multicoloured" : item.color === "lightblue" ? "light blue" : item.color;
-    const what = `${color}${extras ? ` ${extras}` : ""} ${kind}`;
+    const fit = item.fit ? `${item.fit === "loose" ? "loose / oversized" : item.fit}-fit ` : "";
+    const what = `${color}${extras ? ` ${extras}` : ""} ${fit}${kind}`;
     return item.name ? `${what} ("${item.name}")` : what;
 }

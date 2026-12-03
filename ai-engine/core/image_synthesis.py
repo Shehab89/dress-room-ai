@@ -18,17 +18,27 @@ logger = logging.getLogger(__name__)
 
 GEMINI_API_BASE = os.getenv("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta")
 DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-image"  # "Nano Banana 2"
+DEFAULT_CLEAN_MODEL = "gemini-2.5-flash-image"  # cheaper, good enough for product photos
 TIMEOUT_SECONDS = float(os.getenv("TRYON_TIMEOUT_SECONDS", "90"))
 # One retry for transient failures (timeouts, connection resets, 500/502/503/504).
 MAX_ATTEMPTS = 2
 RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
+POSES = {
+    "women": "in an elegant feminine fashion-model pose: weight on one leg, hips slightly angled, "
+    "one hand relaxed at the hip or by the side, shoulders back, graceful and confident",
+    "men": "in a confident masculine fashion-model stance: feet shoulder-width apart, shoulders squared, "
+    "one hand relaxed or in a pocket",
+    "": "in a relaxed, confident fashion-model pose",
+}
+
+
 def _split_outfit(garment_prompt: str) -> list[str]:
     return [p.strip() for p in garment_prompt.split(";") if p.strip()]
 
 
-def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: int = 0) -> str:
+def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: int = 0, gender: str = "") -> str:
     """Instruction for a full-length, standing "model shot" of the user in the outfit.
 
     The first image is the user. Any further images are photos of the user's own
@@ -53,11 +63,14 @@ def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: i
         "the shoes, socks or clothes the person wears in image 1.\n"
         "- Do not add any garment, layer, bag, belt, hat, jewellery or accessory that is not listed.\n"
         "- Keep the person's face, hair, skin tone, age, body shape and proportions exactly as in image 1.\n"
-        "Photo: full-length, this same person standing upright like a fashion model, relaxed natural pose, "
+        "- Match their real build: shoulder width, chest, waist, height and leg length as given above and "
+        "as seen in image 1. Each garment fits the way it would at their size and in its stated fit "
+        "(slim, regular or loose), with realistic drape, sleeve and hem length.\n"
+        f"Photo: full-length, this same person standing upright, {POSES.get(gender, POSES[''])}, "
         "facing the camera, whole body visible from the top of the head to the shoes, never sitting, never "
-        "cropped. Each garment fits the way it would at their size, with realistic drape and length. "
-        "Plain light studio background, soft even lighting, sharp focus, photorealistic, no text or "
-        "watermark. Portrait 3:4 framing."
+        "cropped. Polished lookbook quality: flattering soft studio light, neat hair, subtle natural "
+        "retouching, garments steamed and crease-free, while the face stays clearly theirs. "
+        "Plain light studio background, sharp focus, photorealistic, no text or watermark. Portrait 3:4 framing."
     )
 
 
@@ -152,10 +165,14 @@ def post_gemini(model: str, body: dict, what: str) -> dict:
 
 
 def _call_image_model(
-    parts: list[dict], what: str, aspect_ratio: str | None = None, temperature: float | None = None
+    parts: list[dict],
+    what: str,
+    aspect_ratio: str | None = None,
+    temperature: float | None = None,
+    model: str | None = None,
 ) -> tuple[bytes, str]:
     """Send parts to the Gemini image model and return the first image it answers with."""
-    model = os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
+    model = model or os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
     config: dict = {"responseModalities": ["IMAGE"]}
     if aspect_ratio:
         config["imageConfig"] = {"aspectRatio": aspect_ratio}
@@ -185,6 +202,7 @@ def generate_virtual_tryon(
     garment_prompt: str,
     garment_images: list[bytes] | None = None,
     person: str = "",
+    gender: str = "",
 ) -> tuple[bytes, str]:
     """Full-length photo of the user wearing the outfit (all inputs JPEG bytes).
 
@@ -193,7 +211,7 @@ def generate_virtual_tryon(
     garment_images = garment_images or []
     pieces = _split_outfit(garment_prompt)
     parts = [
-        {"text": build_tryon_instruction(garment_prompt, person, len(garment_images))},
+        {"text": build_tryon_instruction(garment_prompt, person, len(garment_images), gender)},
         {"text": "Image 1: the person."},
         image_part(user_image_bytes),
     ]
@@ -206,10 +224,17 @@ def generate_virtual_tryon(
 
 def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:
     """Turn a phone photo of a garment (JPEG bytes) into a clean white-background product photo."""
-    return _call_image_model(
-        [{"text": build_clean_photo_instruction(description)}, image_part(photo_bytes)],
-        "photo clean-up",
-    )
+    parts = [{"text": build_clean_photo_instruction(description)}, image_part(photo_bytes)]
+    # A product shot doesn't need the newest model: the cheaper one costs about half.
+    cheap = os.getenv("GEMINI_CLEAN_MODEL", DEFAULT_CLEAN_MODEL)
+    if cheap:
+        try:
+            return _call_image_model(parts, "photo clean-up", model=cheap)
+        except HTTPException as exc:
+            if exc.status_code != 502:
+                raise
+            logger.warning("Cheaper clean-up model %s failed; using the main image model", cheap)
+    return _call_image_model(parts, "photo clean-up")
 
 
 def generate_product_photo(description: str) -> tuple[bytes, str]:

@@ -31,7 +31,7 @@ export interface GapIdea {
 function alreadyHas(cand: Item, items: Item[]): boolean {
     return items.some((i) => i.category === cand.category && (
         (i.type && i.type === cand.type)
-        || (i.color === cand.color && Math.abs(i.warmth - cand.warmth) <= 1 && Math.abs(i.formality - cand.formality) <= 1)
+        || (cand.category !== "accessory" && i.color === cand.color && Math.abs(i.warmth - cand.warmth) <= 1 && Math.abs(i.formality - cand.formality) <= 1)
     ));
 }
 
@@ -82,7 +82,7 @@ export function gapIdeas(
     for (const g of GARMENT_TYPES) {
         if (!fitsWearer(g, profile.wear)) continue;
         if (g.cat === "headwear" && profile.headwear === "never") continue;
-        for (const color of IDEA_COLORS) {
+        for (const color of g.colors ?? IDEA_COLORS) {
             if (color === "denim" && g.material !== "denim") continue;
             // "Denim jeans" reads oddly: jeans and denim jackets already say denim.
             if (color === "denim" && /jeans|denim/.test(g.id)) continue;
@@ -106,7 +106,7 @@ export function gapIdeas(
         let bestScore = -Infinity;
         for (const idea of all) {
             const { id, type, category, color } = idea.item;
-            if (rejected.has(id) || usedTypes.has(type!) || (perCat.get(category) ?? 0) >= 2) continue;
+            if (rejected.has(id) || usedTypes.has(type!) || (perCat.get(category) ?? 0) >= (category === "accessory" ? 3 : 2)) continue;
             const score = (idea.fills ? 6 : 0) + Math.min(idea.n, 12) - owned(color) * 0.3 - (usedColors.get(color) ?? 0) * 1.5;
             if (score > bestScore) { bestScore = score; best = idea; }
         }

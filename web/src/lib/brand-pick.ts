@@ -15,24 +15,46 @@ const SHOES = ["Geox", "Camper", "Clarks", "Ecco", "Dr. Martens", "Birkenstock",
 const SOCKS = ["Happy Socks", "Falke", "Burlington", "Stance", "Bombas", "Darn Tough", "Bonne Maison", "Wolford", "Pierre Mantoux", "Calzedonia", "Tezenis"];
 const OUTERWEAR = ["Canada Goose", "Moncler", "Rains", "Barbour", "Arc'teryx", "Mammut", "Helly Hansen", "Jack Wolfskin", "Peak Performance",
     "The North Face", "Columbia", "Patagonia", "Fjällräven", "Napapijri"];
+const ACCESSORIES = ["Ray-Ban", "Fossil", "Casio", "Swatch", "Seiko", "Daniel Wellington", "Michael Kors", "Coach", "Eastpak", "Herschel",
+    "Pandora", "Longchamp", "Furla", "Accessorize", "Bijou Brigitte"];
 const ARABIC_MEN = ["Lomar", "Namshi", "Ounass", "Max Fashion", "Centrepoint", "Splash"];
 const MODEST_WOMEN = ["Bouguessa", "Hessa Falasi", "Rabia Z", "Haute Hijab", "Inayah", "Aaliya Collections", "Modanisa", "Namshi", "Ounass", "Max Fashion", "Centrepoint", "Splash", "Aab"];
 // Pieces only these brands make well: thobes, abayas, shemaghs…
 const ARABIC_TYPES_MEN = new Set(["thobe", "kandura", "winter-thobe", "jalabiya-men", "bisht", "sadriya", "shemagh", "ghutra", "taqiyah", "kuma", "arabic-sandals"]);
 const ARABIC_TYPES_WOMEN = new Set(["abaya", "open-abaya", "jalabiya", "embroidered-thobe", "takchita", "isdal", "kaftan", "shayla", "khimar", "niqab", "turban", "head-scarf", "djellaba", "farwa"]);
 
-const sets = { shoes: new Set(SHOES), socks: new Set(SOCKS), outer: new Set(OUTERWEAR) };
+const sets = { shoes: new Set(SHOES), socks: new Set(SOCKS), outer: new Set(OUTERWEAR), acc: new Set(ACCESSORIES) };
 
 function makes(b: Brand, cat: Category, typeId?: string): boolean {
     if (typeId && ARABIC_TYPES_MEN.has(typeId)) return ARABIC_MEN.includes(b.name);
     if (typeId && ARABIC_TYPES_WOMEN.has(typeId)) return MODEST_WOMEN.includes(b.name);
     if (sets.shoes.has(b.name) && b.kind === "brand") return cat === "shoes";
     if (sets.socks.has(b.name)) return cat === "socks";
+    if (sets.acc.has(b.name)) return cat === "accessory" && accessoryFit(b.name, typeId);
     if (sets.outer.has(b.name)) return cat === "outer" || (cat === "headwear" && b.name !== "Rains");
     if (b.name === "Lomar" || b.name === "Bouguessa" || b.name === "Hessa Falasi" || b.name === "Rabia Z" || b.name === "Haute Hijab") return false;
+    if (cat === "accessory") return b.kind === "store" || !["watch", "cufflinks"].includes(typeId ?? "");
     if (cat === "socks") return ["Uniqlo", "H&M", "Primark", "Nike", "Adidas", "Puma", "Tommy Hilfiger", "Calvin Klein", "Marks & Spencer", "Hema"].includes(b.name);
     if (cat === "shoes") return b.kind === "store" || ["Nike", "Adidas", "Puma", "Reebok", "Zara", "H&M", "Mango", "Massimo Dutti", "COS", "Primark", "Pull&Bear", "Bershka", "Guess", "Calvin Klein", "Tommy Hilfiger", "Hugo Boss", "Lacoste", "Ralph Lauren", "Gucci", "Prada", "Fila", "Kappa", "Under Armour", "Champion"].includes(b.name) || sets.shoes.has(b.name);
     return true;
+}
+
+// What each accessory specialist actually makes.
+const WATCHES = new Set(["watch"]), BAGS = new Set(["backpack", "messenger-bag", "briefcase", "handbag", "crossbody-bag", "tote-bag", "clutch"]);
+const JEWELLERY = new Set(["necklace", "earrings", "bracelet", "hair-clip", "cufflinks"]);
+function accessoryFit(name: string, typeId?: string): boolean {
+    const t = typeId ?? "";
+    switch (name) {
+        case "Ray-Ban": return t === "sunglasses";
+        case "Casio": case "Swatch": case "Seiko": return WATCHES.has(t);
+        case "Daniel Wellington": return WATCHES.has(t) || t === "bracelet";
+        case "Fossil": return WATCHES.has(t) || BAGS.has(t) || t === "leather-belt" || t === "leather-bracelet-men";
+        case "Eastpak": case "Herschel": return t === "backpack" || t === "messenger-bag";
+        case "Pandora": return JEWELLERY.has(t);
+        case "Longchamp": case "Furla": case "Coach": return BAGS.has(t) || t === "leather-belt" || t === "waist-belt";
+        case "Michael Kors": return WATCHES.has(t) || BAGS.has(t) || t === "sunglasses";
+        default: return true; // Accessorize, Bijou Brigitte: jewellery, bags, belts, hair
+    }
 }
 
 /** The price tier that fits a per-piece budget in euros. */

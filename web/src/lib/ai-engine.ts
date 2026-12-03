@@ -58,13 +58,14 @@ export async function generateTryOn(
     photo: Blob,
     garmentPrompt: string,
     signal?: AbortSignal,
-    extra: { garments?: Blob[]; person?: string } = {},
+    extra: { garments?: Blob[]; person?: string; gender?: string } = {},
 ): Promise<Blob> {
     const form = new FormData();
     form.append("file", photo, "photo.jpg");
     form.append("garment_prompt", garmentPrompt);
     extra.garments?.forEach((g, i) => form.append("garments", g, `garment-${i}.jpg`));
     if (extra.person) form.append("person", extra.person);
+    if (extra.gender) form.append("gender", extra.gender);
     const response = await post("/api/tryon/generate", form, signal);
     return response.blob();
 }

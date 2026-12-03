@@ -24,7 +24,7 @@ export default function ShopPage() {
         return () => ctrl.abort();
     }, [profile.city]);
     const band: TempBand = temp !== null ? tempBand(temp) : seasonBand();
-    const ideas = useMemo(() => gapIdeas(items, profile, band), [items, profile, band]);
+    const ideas = useMemo(() => gapIdeas(items, profile, band, 16), [items, profile, band]);
     const bandName = t(`band.${band}`).replace(/\s*\(.*\)\s*$/, "");
     const list = ideas.filter((r) => filter === "all" || r.item.category === filter);
     const toSell = unworn(items);

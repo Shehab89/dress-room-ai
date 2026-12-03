@@ -9,8 +9,8 @@ import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
 import { brandsFor, material, MATERIALS, PATTERNS, SIZE_SYSTEMS, sizeSystemsFor, typeDefaults, typesFor, warmthWithMaterial } from "@/lib/clothing-db";
 import {
-    CATEGORIES, COLORS, defaultsFor, newId, processPhoto, today,
-    type Item, type Level,
+    CATEGORIES, COLORS, defaultsFor, FITS, newId, processPhoto, today,
+    type Fit, type Item, type Level,
 } from "@/lib/wardrobe";
 import { ItemVisual } from "./item-visual";
 import { Button, Chip, Sheet } from "./ui-kit";
@@ -144,6 +144,14 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
                         <datalist id="brand-list">{brandList.map((b) => <option key={b.id} value={b.name} />)}</datalist>
                     </label>
                     <SizeField key={`${draft.id}-${draft.type ?? draft.category}`} draft={draft} set={set} />
+                    {draft.category && !["shoes", "socks", "headwear", "accessory"].includes(draft.category) && (
+                        <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.fit")}
+                            <select value={draft.fit ?? ""} className={inputClass} onChange={(e) => set({ fit: (e.target.value || undefined) as Fit | undefined })}>
+                                <option value="">{t("item.sizeNone")}</option>
+                                {FITS.map((f) => <option key={f} value={f}>{t(`fit.${f}`)}</option>)}
+                            </select>
+                        </label>
+                    )}
                     <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.material")}
                         <select value={draft.material ?? ""} className={inputClass}
                             onChange={(e) => set(e.target.value

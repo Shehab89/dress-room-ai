@@ -1,7 +1,7 @@
 // Core types and reference data for the wardrobe stylist.
 
-export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "socks" | "headwear";
-export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "socks", "headwear"];
+export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "socks" | "headwear" | "accessory";
+export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "socks", "headwear", "accessory"];
 
 /** 1 = light / casual, 2 = medium / smart, 3 = warm / dressy */
 export type Level = 1 | 2 | 3;
@@ -75,6 +75,8 @@ export interface Item {
     name?: string;
     brand?: string;
     size?: string;
+    /** How it's cut: slim, regular or loose / oversized. */
+    fit?: Fit;
     photo?: string;
     /** The photo is a clean product shot on white (AI clean-up), so show it whole. */
     photoClean?: boolean; // small JPEG data URL
@@ -83,6 +85,8 @@ export interface Item {
 }
 
 export type Wear = "women" | "men" | "all";
+export type Fit = "slim" | "regular" | "loose";
+export const FITS: Fit[] = ["slim", "regular", "loose"];
 export type HeadwearPref = "cold" | "always" | "never";
 
 export type StyleVibe = "minimal" | "classic" | "street" | "elegant" | "sporty";
@@ -103,6 +107,10 @@ export interface Profile {
     birthYear?: number;
     /** Optional, in cm, for the AI preview. */
     heightCm?: number;
+    /** Optional body measurements in cm, for the AI preview. */
+    shoulderCm?: number;
+    chestCm?: number;
+    waistCm?: number;
     onboarded: boolean;
     /** Google Calendar permission was given once, so the button reads "Update". */
     calendarLinked?: boolean;
@@ -198,6 +206,7 @@ export function defaultsFor(category: Category): Pick<Item, "warmth" | "formalit
         case "shoes": return { warmth: 2, formality: 1, longSleeves: false, longLength: false };
         case "headwear": return { warmth: 2, formality: 2, longSleeves: false, longLength: false };
         case "socks": return { warmth: 1, formality: 1, longSleeves: false, longLength: false };
+        case "accessory": return { warmth: 1, formality: 2, longSleeves: false, longLength: false };
         default: return { warmth: 2, formality: 1, longSleeves: true, longLength: false };
     }
 }

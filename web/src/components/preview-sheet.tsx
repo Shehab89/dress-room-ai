@@ -10,6 +10,34 @@ import { personSummary } from "@/lib/sizes";
 import type { Item } from "@/lib/wardrobe";
 import { Button, Sheet, buttonClass } from "./ui-kit";
 
+// Pictures already made for the same photo and outfit are kept on the phone, so
+// opening the same look again costs nothing. "Try again" always makes a new one.
+const CACHE = "dr-tryon-v1";
+const MAX_CACHED = 12;
+
+async function lookKey(parts: string[]): Promise<string | null> {
+    try {
+        const bytes = new TextEncoder().encode(parts.join("\u0000"));
+        const hash = await crypto.subtle.digest("SHA-256", bytes);
+        return `/__tryon/${[...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+    } catch { return null; }
+}
+
+async function cachedLook(key: string | null): Promise<Blob | null> {
+    if (!key || typeof caches === "undefined") return null;
+    try { return (await (await caches.open(CACHE)).match(key))?.blob() ?? null; } catch { return null; }
+}
+
+async function keepLook(key: string | null, blob: Blob) {
+    if (!key || typeof caches === "undefined") return;
+    try {
+        const c = await caches.open(CACHE);
+        await c.put(key, new Response(blob, { headers: { "Content-Type": blob.type || "image/png" } }));
+        const keys = await c.keys();
+        for (const old of keys.slice(0, Math.max(0, keys.length - MAX_CACHED))) await c.delete(old);
+    } catch { /* storage full or blocked: not worth failing over */ }
+}
+
 /** "See it on me": AI image of the user wearing the outfit (needs the AI engine). */
 export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: Item[] }) {
     const { t, lang, profile, updateProfile, items: wardrobe } = useStore();
@@ -17,6 +45,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     const [result, setResult] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [fromCache, setFromCache] = useState(false);
     const abortRef = useRef<AbortController | null>(null);
     const blobRef = useRef<Blob | null>(null);
 
@@ -30,23 +59,29 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         try { updateProfile({ photo: await fileToDataUrl(file, 1024, 0.85) }); } catch { setError(t("add.photoError")); }
     };
 
-    const generate = async () => {
+    const generate = async (fresh = false) => {
         if (!profile.photo) return;
         abortRef.current?.abort();
         const ctrl = new AbortController();
         abortRef.current = ctrl;
-        setLoading(true); setError(null); setResult(null);
+        setLoading(true); setError(null); setResult(null); setFromCache(false);
         try {
             // Pieces with a photo are sent as pictures so the AI copies the real garment;
             // the text lists them in the same order, then the rest.
             const withPhoto = items.filter((i) => i.photo).slice(0, 6);
             const ordered = [...withPhoto, ...items.filter((i) => !withPhoto.includes(i))];
             const prompt = ordered.map(describe).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
-            const garments = await Promise.all(withPhoto.map((i) => dataUrlToBlob(i.photo!)));
-            const blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal, {
-                garments,
-                person: personSummary(profile, wardrobe),
-            });
+            const person = personSummary(profile, wardrobe);
+            const gender = profile.wear === "all" ? "" : profile.wear;
+            const key = await lookKey([profile.photo, prompt, person, gender, ...withPhoto.map((i) => i.photo!)]);
+            let blob = fresh ? null : await cachedLook(key);
+            if (blob) setFromCache(true);
+            else {
+                const garments = await Promise.all(withPhoto.map((i) => dataUrlToBlob(i.photo!)));
+                blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal, { garments, person, gender });
+                await keepLook(key, blob);
+            }
+            if (ctrl.signal.aborted) return;
             blobRef.current = blob;
             setResult(URL.createObjectURL(blob));
         } catch (e) {
@@ -101,19 +136,20 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                                 </div>
                             )}
                         </div>
+                        {fromCache && result && <p className="text-xs text-[#636E72]">{t("preview.cached")}</p>}
                         {error && <p role="alert" className="flex gap-2 text-sm text-red-600"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
                         {result ? (
                             <>
                             <Button className="w-full !bg-[#25D366] !text-white" onClick={share}><Share2 className="w-4 h-4" />{t("preview.share")}</Button>
                             <div className="flex gap-3">
                                 <a href={result} download="dress-room-look.png" className={buttonClass("outline", "flex-1")}><Download className="w-4 h-4" />{t("preview.save")}</a>
-                                <Button className="flex-1" onClick={generate}>{t("preview.again")}</Button>
+                                <Button className="flex-1" onClick={() => generate(true)}>{t("preview.again")}</Button>
                             </div>
                             </>
                         ) : (
                             <div className="flex gap-3">
                                 <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={loading}>{t("preview.changePhoto")}</Button>
-                                <Button variant="accent" className="flex-1" onClick={generate} disabled={loading}><Sparkles className="w-4 h-4" />{t("preview.generate")}</Button>
+                                <Button variant="accent" className="flex-1" onClick={() => generate()} disabled={loading}><Sparkles className="w-4 h-4" />{t("preview.generate")}</Button>
                             </div>
                         )}
                         <p className="text-xs text-[#636E72]">{t("preview.disclaimer")}</p>
