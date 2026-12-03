@@ -12,12 +12,12 @@ import { ItemVisual } from "@/components/item-visual";
 import { buttonClass } from "@/components/ui-kit";
 import type { Item } from "@/lib/wardrobe";
 
-// Demo pieces (ids match the sample wardrobe and shop, so they show their product photos).
-const HERO_OUTFIT: Pick<Item, "id" | "category" | "color">[] = [
-    { id: "w1", category: "top", color: "white" },
-    { id: "w5", category: "bottom", color: "black" },
-    { id: "s2", category: "outer", color: "camel" },
-    { id: "w12", category: "shoes", color: "black" },
+// Pieces shown in the phone mock-up on the landing page.
+const HERO_OUTFIT: Pick<Item, "id" | "category" | "color" | "type">[] = [
+    { id: "w1", category: "top", color: "white", type: "shirt" },
+    { id: "w5", category: "bottom", color: "black", type: "trousers" },
+    { id: "s2", category: "outer", color: "camel", type: "wool-coat" },
+    { id: "w12", category: "shoes", color: "black", type: "ankle-boots" },
 ];
 
 function PhoneMock() {

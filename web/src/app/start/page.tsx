@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { sampleWardrobe } from "@/lib/catalog";
 import { BrandLogo } from "@/components/brand-logo";
 import { LangToggle } from "@/components/lang-toggle";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
@@ -13,14 +12,13 @@ import { Button } from "@/components/ui-kit";
 
 // Three short, skippable steps. Everything can be changed later under "Me".
 export default function StartPage() {
-    const { t, ready, profile, updateProfile, items, addItems } = useStore();
+    const { t, ready, profile, updateProfile, items } = useStore();
     const router = useRouter();
     const [step, setStep] = useState(0);
 
-    const finish = (withSample: boolean) => {
+    const finish = () => {
         updateProfile({ onboarded: true });
-        if (withSample && items.length === 0) addItems(sampleWardrobe(profile.wear));
-        router.push(withSample ? "/today" : "/wardrobe?add=1");
+        router.push(items.length ? "/today" : "/wardrobe?add=1");
     };
 
     const titles = ["start.step1", "start.step2", "start.step3"];
@@ -75,8 +73,7 @@ export default function StartPage() {
                         <Button className="w-full" onClick={() => setStep(step + 1)}>{t("start.next")}</Button>
                     ) : (
                         <>
-                            <Button variant="accent" className="w-full" onClick={() => finish(false)}>{t("start.addMine")}</Button>
-                            <Button variant="outline" className="w-full" onClick={() => finish(true)}>{t("start.sampleFirst")}</Button>
+                            <Button variant="accent" className="w-full" onClick={finish}>{t("start.addMine")}</Button>
                         </>
                     )}
                     <div className="flex justify-between">

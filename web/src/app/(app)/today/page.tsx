@@ -6,8 +6,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, CloudRain, MapPin, MessageCircle, Shuffle, Sparkles, Shirt, ArrowRight } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { getWeather, type Weather } from "@/lib/weather";
-import { missingBasics, occasionContext, outfitsUnlocked, suggestOutfits, tempBand, type TempBand, modestOk } from "@/lib/stylist";
-import { CATALOG, forWearer, sampleWardrobe } from "@/lib/catalog";
+import { missingBasics, occasionContext, suggestOutfits, tempBand, type TempBand } from "@/lib/stylist";
+import { gapIdeas } from "@/lib/gaps";
 import { OCCASIONS, type Occasion } from "@/lib/wardrobe";
 import { ItemVisual } from "@/components/item-visual";
 import { Button, Card, Chip } from "@/components/ui-kit";
@@ -24,7 +24,7 @@ function greetingKey() {
 }
 
 export default function TodayPage() {
-    const { t, label, profile, items, addItems, markWorn, events } = useStore();
+    const { t, label, profile, items, markWorn, events } = useStore();
     const [weather, setWeather] = useState<Weather | null>(null);
     const [weatherFailed, setWeatherFailed] = useState(false);
     const [band, setBand] = useState<TempBand>("cool");
@@ -57,17 +57,8 @@ export default function TodayPage() {
     const outfit = outfits.length ? outfits[seed % outfits.length] : undefined;
     const onlyOne = outfits.length === 1;
 
-    // Best "complete the look" pick: in budget, allowed, not a duplicate, unlocks most outfits per euro.
-    const pick = useMemo(() => {
-        if (missing.length) return null;
-        const scored = CATALOG
-            .filter((c) => c.price <= profile.budget && modestOk(c, profile.modest) && forWearer(c, profile.wear) && (c.category !== "headwear" || profile.headwear !== "never"))
-            .filter((c) => !items.some((i) => i.category === c.category && i.color === c.color))
-            .map((c) => ({ c, n: outfitsUnlocked(c, items, profile.modest) }))
-            .filter((x) => x.n > 0)
-            .sort((a, b) => a.c.price / a.n - b.c.price / b.n);
-        return scored[0] ?? null;
-    }, [items, profile, missing.length]);
+    // Best "complete the look" idea: the piece that adds the most outfits.
+    const pick = useMemo(() => (missing.length ? null : gapIdeas(items, profile, 1)[0] ?? null), [items, profile, missing.length]);
 
     const shareText = outfit
         ? `${t("share.intro")}\n${outfit.items.map((i) => `• ${label(i)}`).join("\n")}`
@@ -122,7 +113,6 @@ export default function TodayPage() {
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("today.addClothes")}</Button>
-                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe(profile.wear))}>{t("today.trySample")}</Button>}
                     </div>
                 </Card>
             )}
@@ -183,11 +173,11 @@ export default function TodayPage() {
             {pick && (
                 <Link href="/shop" className="block">
                     <Card className="flex items-center gap-4 hover:border-[#FF7F50]/40 transition-colors">
-                        <ItemVisual item={pick.c} className="w-20 h-24 shrink-0 rounded-2xl" />
+                        <ItemVisual item={pick.item} className="w-20 h-24 shrink-0 rounded-2xl" />
                         <div className="flex-1 min-w-0">
                             <p className="text-xs font-bold uppercase tracking-wider text-[#FF7F50]">{t("today.completeLook")}</p>
-                            <p className="font-semibold mt-1">{pick.c.brand} · {pick.c.name} · €{pick.c.price}</p>
-                            <p className="text-sm text-[#636E72]">{t("shop.unlocks", { n: pick.n, cpo: (pick.c.price / pick.n).toFixed(2) })}</p>
+                            <p className="font-semibold mt-1">{label(pick.item)}</p>
+                            <p className="text-sm text-[#636E72]">{t("shop.makes", { n: pick.n })}</p>
                         </div>
                         <ArrowRight className="w-5 h-5 text-[#636E72] rtl:rotate-180" />
                     </Card>

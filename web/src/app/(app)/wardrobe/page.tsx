@@ -4,13 +4,12 @@ import { useEffect, useState } from "react";
 import { Plus, Shirt } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CATEGORIES, daysSince, type Category, type Item } from "@/lib/wardrobe";
-import { sampleWardrobe } from "@/lib/catalog";
 import { ItemVisual } from "@/components/item-visual";
 import { Button, Card, Chip } from "@/components/ui-kit";
 import { AddItemsSheet, EditItemSheet } from "@/components/item-editor";
 
 export default function WardrobePage() {
-    const { t, label, items, addItems, profile } = useStore();
+    const { t, label, items } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<Item | null>(null);
@@ -54,7 +53,6 @@ export default function WardrobePage() {
                     <p className="text-[#636E72] max-w-md mx-auto">{t("wardrobe.emptyBody")}</p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("wardrobe.addFirst")}</Button>
-                        <Button variant="outline" onClick={() => addItems(sampleWardrobe(profile.wear))}>{t("today.trySample")}</Button>
                     </div>
                 </Card>
             ) : (

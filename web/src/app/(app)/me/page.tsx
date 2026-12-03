@@ -5,12 +5,11 @@ import Link from "next/link";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
-import { sampleWardrobe } from "@/lib/catalog";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
 import { Button, Card } from "@/components/ui-kit";
 
 export default function MePage() {
-    const { t, profile, updateProfile, items, addItems, resetAll, lang, setLang } = useStore();
+    const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
     const fileRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
 
@@ -85,7 +84,6 @@ export default function MePage() {
                 <h2 className="text-lg font-bold">{t("me.data")}</h2>
                 <p className="text-sm text-[#636E72]">{t("me.dataBody")} <Link href="/privacy" className="underline font-semibold">{t("footer.privacy")}</Link></p>
                 <div className="flex flex-wrap gap-3">
-                    {items.length === 0 && <Button variant="outline" onClick={() => addItems(sampleWardrobe(profile.wear))}>{t("today.trySample")}</Button>}
                     <Button variant="outline" className={confirm ? "!border-red-500 !text-red-600" : ""} onClick={() => {
                         if (!confirm) { setConfirm(true); return; }
                         resetAll(); setConfirm(false);

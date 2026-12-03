@@ -1,7 +1,6 @@
 "use client";
 
 import { useStore } from "@/lib/store";
-import { samplePhoto } from "@/lib/sample-photos";
 import { colorInfo, type Item } from "@/lib/wardrobe";
 import { typeName } from "@/lib/clothing-db";
 
@@ -56,13 +55,12 @@ function Swatch({ item, compact, className }: { item: Visual; compact: boolean; 
     );
 }
 
-/** The item's photo: the user's own, the demo stock photo, or a colour swatch. */
+/** The item's photo, or a colour swatch until there is one. */
 export function ItemVisual({ item, className = "", compact = false }: { item: Visual; className?: string; compact?: boolean }) {
-    const stock = !item.photo && item.id ? samplePhoto(item.id) : undefined;
-    const src = item.photo ?? stock;
+    const src = item.photo;
     if (src) {
-        // Product shots on white are shown whole; the user's own photos fill the frame.
-        const fit = stock || item.photoClean ? "object-contain p-1" : "object-cover";
+        // Clean product shots on white are shown whole; the user's own photos fill the frame.
+        const fit = item.photoClean ? "object-contain p-1" : "object-cover";
         // eslint-disable-next-line @next/next/no-img-element -- local data URL or small static photo
         return <img src={src} alt={item.name ?? ""} className={`${fit} bg-white ${className}`} />;
     }

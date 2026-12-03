@@ -67,7 +67,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const stored = read<Partial<Profile> & { hijab?: boolean }>(KEYS.profile, {});
         const { hijab, ...rest } = stored;
         setProfile({ ...DEFAULT_PROFILE, ...(hijab ? { headwear: "always" as const } : {}), ...rest });
-        setItems(read<Item[]>(KEYS.items, []).map((i) => ((i.category as string) === "hijab" ? { ...i, category: "headwear" as const } : i)));
+        // The demo wardrobe (ids w1…, m1…) no longer exists: drop any left on the device.
+        const saved = read<Item[]>(KEYS.items, []);
+        const own = saved.filter((i) => !/^[wm]\d{1,2}$/.test(i.id));
+        if (own.length !== saved.length) write(KEYS.items, own);
+        setItems(own.map((i) => ((i.category as string) === "hijab" ? { ...i, category: "headwear" as const } : i)));
         setEvents(read<PlanEvent[]>(KEYS.events, []));
         setReady(true);
     }, []);

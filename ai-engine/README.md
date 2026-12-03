@@ -34,18 +34,3 @@ Errors come back as `{"detail": "..."}` with a message that is safe to show user
 
 For best results, the photo should be full-body, facing the camera, with arms
 slightly away from the body.
-
-## Product photos for the demo wardrobe
-
-The sample wardrobe and the shop examples show real-looking product photos
-instead of illustrations. Create them once (about 38 images) with
-`GEMINI_API_KEY` set:
-
-```bash
-cd ai-engine
-python -m scripts.make_sample_photos
-```
-
-They are saved to `web/public/clothes/` and listed in
-`web/src/lib/sample-photos.json`. Commit both. Until then the app shows a
-plain colour swatch for those items.

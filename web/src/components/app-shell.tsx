@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Sun, CalendarDays, Shirt, ShoppingBag, User } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { LangToggle } from "./lang-toggle";
@@ -16,8 +17,14 @@ const TABS = [
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-    const { t, ready, saveError } = useStore();
+    const { t, ready, saveError, profile } = useStore();
     const path = usePathname();
+    const router = useRouter();
+
+    // First visit (for example opened from the home-screen icon): set up first.
+    useEffect(() => {
+        if (ready && !profile.onboarded) router.replace("/start");
+    }, [ready, profile.onboarded, router]);
 
     return (
         <div className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C] pb-24 md:pb-0">

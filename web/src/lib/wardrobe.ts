@@ -89,7 +89,7 @@ export type StyleVibe = "minimal" | "classic" | "street" | "elegant" | "sporty";
 
 export interface Profile {
     name: string;
-    /** Whose clothes to suggest in the shop and sample wardrobe. */
+    /** Whose clothes to suggest (garment types and shop ideas). */
     wear: Wear;
     /** Only long sleeves and full-length pieces. */
     modest: boolean;
