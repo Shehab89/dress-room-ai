@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Camera, ShoppingBag, ArrowRight, CheckCircle, ChevronDown } from "lucide-react";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
+import { Sparkles, Camera, ShoppingBag, ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 
 // ==========================================
@@ -29,7 +29,7 @@ const BrandLogo = () => (
 export default function LandingPage() {
     const [openFaq, setOpenFaq] = useState<number | null>(null);
 
-    const fadeUp = {
+    const fadeUp: Variants = {
         hidden: { opacity: 0, y: 30 },
         visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } }
     };

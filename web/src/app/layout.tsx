@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 
 // ==========================================
@@ -7,7 +7,10 @@ import "./globals.css";
 // ==========================================
 // We use the 'Inter' font for a clean, modern, minimalist aesthetic.
 // This typography choice maximizes readability and aligns with high-end fashion branding.
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+
+// Montserrat is used for headings via `var(--font-montserrat)`.
+const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat", display: "swap" });
 
 // Global metadata injected into the <head> of the HTML document for SEO and browser tabs.
 export const metadata: Metadata = {
@@ -21,7 +24,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" className="antialiased">
+        <html lang="en" className={`${inter.variable} ${montserrat.variable} antialiased`}>
             {/* - antialiased: Smooths font rendering at the sub-pixel level.
               - min-h-screen: Ensures the body always takes up at least 100% of the viewport height.
               - bg-slate-50: A very subtle off-white background to make images pop out more than standard white.
