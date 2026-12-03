@@ -85,7 +85,10 @@ const en = {
     "wardrobe.addFirst": "Add your first clothes", "wardrobe.neverWorn": "Not worn yet", "wardrobe.wornToday": "Worn today", "wardrobe.wornYesterday": "Worn yesterday", "wardrobe.wornAgo": "Worn {n} days ago",
 
     "add.title": "Add clothes", "add.titleN": "Item {i} of {n}",
-    "add.intro": "Take a photo, or pick several from your gallery. We'll guess the colour, and you just pick what it is.",
+    "ai.reading": "Reading your photo. We'll fill in the details…", "ai.filled": "Filled in by AI from your photo. Check it and tap Save.",
+    "ai.off": "Automatic fill-in isn't switched on yet. Pick the details yourself.", "ai.failed": "Couldn't read this photo. Pick the details yourself.",
+    "ai.notClothing": "This doesn't look like a clothing item. Pick the details yourself, or try another photo.",
+    "add.intro": "Take a photo, or pick several from your gallery. AI recognises the type, colour, brand and more, and makes a clean photo. You just check and save.",
     "add.camera": "Take photo", "add.gallery": "Choose photos",
     "add.tip": "Tip: lay the item flat on a bed or hang it on a plain wall, in daylight. Then tap \"Clean photo\" for a shop-style picture.",
     "photo.enhance": "Clean photo with AI", "photo.enhancing": "Making a clean photo…",
@@ -259,7 +262,10 @@ const ar: Record<TKey, string> = {
     "wardrobe.addFirst": "أضف أول قطعك", "wardrobe.neverWorn": "لم تُلبس بعد", "wardrobe.wornToday": "لُبست اليوم", "wardrobe.wornYesterday": "لُبست أمس", "wardrobe.wornAgo": "لُبست قبل {n} يوم",
 
     "add.title": "إضافة ملابس", "add.titleN": "القطعة {i} من {n}",
-    "add.intro": "التقط صورة، أو اختر عدة صور من المعرض. سنخمّن اللون، وأنت تختار نوع القطعة فقط.",
+    "ai.reading": "نقرأ صورتك وسنملأ التفاصيل…", "ai.filled": "عبّأ الذكاء الاصطناعي التفاصيل من صورتك. راجعها واضغط حفظ.",
+    "ai.off": "التعبئة التلقائية غير مفعّلة بعد. اختر التفاصيل بنفسك.", "ai.failed": "تعذّرت قراءة هذه الصورة. اختر التفاصيل بنفسك.",
+    "ai.notClothing": "لا تبدو هذه قطعة ملابس. اختر التفاصيل بنفسك أو جرّب صورة أخرى.",
+    "add.intro": "التقط صورة أو اختر عدة صور من المعرض. يتعرّف الذكاء الاصطناعي على النوع واللون والبراند وغيرها ويجهّز صورة نظيفة، وأنت تراجع وتحفظ فقط.",
     "add.camera": "التقط صورة", "add.gallery": "اختر صوراً",
     "add.tip": "نصيحة: افرد القطعة على السرير أو علّقها على حائط سادة في ضوء النهار، ثم اضغط \"صورة نظيفة\" لتحصل على صورة كصور المتاجر.",
     "photo.enhance": "صورة نظيفة بالذكاء الاصطناعي", "photo.enhancing": "نجهّز صورة نظيفة…",

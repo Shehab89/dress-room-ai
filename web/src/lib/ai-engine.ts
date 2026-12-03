@@ -1,5 +1,7 @@
 // Client for the Dress Room FastAPI engine (ai-engine/).
 
+import { analysisOptions, type ItemAnalysis } from "./item-ai";
+
 const AI_ENGINE_URL = (process.env.NEXT_PUBLIC_AI_ENGINE_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 export type BodyShape = "Hourglass" | "Pear" | "Rectangle" | "Apple" | "Inverted Triangle";
@@ -64,4 +66,14 @@ export async function cleanPhoto(photo: Blob, description: string, signal?: Abor
     form.append("description", description);
     const response = await post("/api/photos/clean", form, signal);
     return response.blob();
+}
+
+/** Read a photo of a clothing item and describe it with the app's database ids. */
+export async function analyzeItem(photo: Blob, lang: "en" | "ar", signal?: AbortSignal): Promise<ItemAnalysis> {
+    const form = new FormData();
+    form.append("file", photo, "item.jpg");
+    form.append("options", JSON.stringify(analysisOptions()));
+    form.append("lang", lang);
+    const response = await post("/api/items/analyze", form, signal);
+    return (await response.json()).data as ItemAnalysis;
 }

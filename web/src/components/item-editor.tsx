@@ -3,18 +3,18 @@
 import { useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { AiEngineError, cleanPhoto } from "@/lib/ai-engine";
+import { AiEngineError, analyzeItem, cleanPhoto } from "@/lib/ai-engine";
+import { applyAnalysis, toItem, type Draft } from "@/lib/item-ai";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
-import { brandsFor, MATERIALS, PATTERNS, SIZE_SYSTEMS, sizeSystemsFor, typeDefaults, typesFor, warmthWithMaterial } from "@/lib/clothing-db";
+import { brandsFor, material, MATERIALS, PATTERNS, SIZE_SYSTEMS, sizeSystemsFor, typeDefaults, typesFor, warmthWithMaterial } from "@/lib/clothing-db";
 import {
     CATEGORIES, COLORS, defaultsFor, newId, processPhoto, today,
-    type Category, type Item, type Level,
+    type Item, type Level,
 } from "@/lib/wardrobe";
 import { ItemVisual } from "./item-visual";
 import { Button, Chip, Sheet } from "./ui-kit";
 
-type Draft = Omit<Item, "category"> & { category: Category | null };
 
 const blankDraft = (photo?: string, color: Item["color"] = "black"): Draft => ({
     id: newId(), category: null, color, warmth: 2, formality: 1, longSleeves: true, longLength: true,
@@ -160,43 +160,46 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
     );
 }
 
+/** Clean, white-background version of a photo, as a data URL small enough for storage. */
+async function makeCleanPhoto(photo: string, d: Draft): Promise<string> {
+    const desc = d.category ? describe(d as Item) : d.color;
+    return fileToDataUrl(await cleanPhoto(await dataUrlToBlob(photo), desc), 640);
+}
+
+const isOff = (e: unknown) => e instanceof AiEngineError && e.status === 503;
+
 /** The item's picture, with "Clean photo with AI" and a way back to the original. */
 function PhotoBlock({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
     const { t } = useStore();
     const fileRef = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<{ key: string; error?: boolean } | null>(null);
-    // The other version of the photo (original or cleaned), so the user can switch back.
-    const [other, setOther] = useState<{ photo: string; isOriginal: boolean } | null>(null);
     const [prevId, setPrevId] = useState(draft.id);
-    if (draft.id !== prevId) { setPrevId(draft.id); setOther(null); setMessage(null); setBusy(false); }
+    if (draft.id !== prevId) { setPrevId(draft.id); setMessage(null); setBusy(false); }
+    const working = busy || !!draft.cleaning;
 
     const enhance = async () => {
         if (!draft.photo) return;
         setBusy(true); setMessage(null);
         try {
-            const desc = draft.category ? describe(draft as Item) : draft.color;
-            const cleaned = await cleanPhoto(await dataUrlToBlob(draft.photo), desc);
-            const dataUrl = await fileToDataUrl(cleaned, 640);
-            setOther({ photo: draft.photo, isOriginal: true });
-            setDraft({ ...draft, photo: dataUrl, photoClean: true });
+            const clean = await makeCleanPhoto(draft.photo, draft);
+            setDraft({ ...draft, photo: clean, altPhoto: draft.photo, photoClean: true });
             setMessage({ key: "photo.enhanced" });
         } catch (e) {
-            setMessage({ key: e instanceof AiEngineError && e.status === 503 ? "photo.notOn" : "photo.failed", error: true });
+            setMessage({ key: isOff(e) ? "photo.notOn" : "photo.failed", error: true });
         }
         setBusy(false);
     };
     const swap = () => {
-        if (!other || !draft.photo) return;
-        setOther({ photo: draft.photo, isOriginal: !other.isOriginal });
-        setDraft({ ...draft, photo: other.photo, photoClean: !other.isOriginal });
+        if (!draft.altPhoto || !draft.photo) return;
+        setDraft({ ...draft, photo: draft.altPhoto, altPhoto: draft.photo, photoClean: !draft.photoClean });
     };
     const addPhoto = async (file?: File) => {
         if (!file) return;
         try {
             const { dataUrl, color } = await processPhoto(file);
-            setDraft({ ...draft, photo: dataUrl, photoClean: false, color: draft.photo ? draft.color : color });
-            setOther(null); setMessage(null);
+            setDraft({ ...draft, photo: dataUrl, altPhoto: undefined, photoClean: false, color: draft.photo ? draft.color : color });
+            setMessage(null);
         } catch {
             setMessage({ key: "add.photoError", error: true });
         }
@@ -209,20 +212,21 @@ function PhotoBlock({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) =>
                 {draft.photo || draft.category
                     ? <ItemVisual item={{ ...draft, category: draft.category ?? "top" }} className="w-full h-full" compact={!draft.category} />
                     : null}
-                {busy && <div className="absolute inset-0 bg-white/70 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-[#FF7F50]" /></div>}
+                {working && <div className="absolute inset-0 bg-white/70 flex items-center justify-center"><Loader2 className="w-7 h-7 animate-spin text-[#FF7F50]" /></div>}
             </div>
             <div className="flex-1 min-w-0 space-y-2">
                 <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => addPhoto(e.target.files?.[0])} />
                 {draft.photo ? (
                     <>
-                        {!other && (
+                        {draft.cleaning ? (
+                            <p className="text-sm font-semibold text-[#636E72] flex items-center gap-2 min-h-11"><Sparkles className="w-4 h-4 text-[#FF7F50]" />{t("photo.enhancing")}</p>
+                        ) : draft.altPhoto ? (
+                            <Button variant="outline" className="w-full !min-h-11" onClick={swap}>
+                                <Undo2 className="w-4 h-4" />{draft.photoClean ? t("photo.original") : t("photo.useClean")}
+                            </Button>
+                        ) : (
                             <Button variant="accent" className="w-full !min-h-11" onClick={enhance} disabled={busy}>
                                 <Sparkles className="w-4 h-4" />{busy ? t("photo.enhancing") : t("photo.enhance")}
-                            </Button>
-                        )}
-                        {other && (
-                            <Button variant="outline" className="w-full !min-h-11" onClick={swap}>
-                                <Undo2 className="w-4 h-4" />{other.isOriginal ? t("photo.original") : t("photo.useClean")}
                             </Button>
                         )}
                         <button type="button" onClick={() => fileRef.current?.click()} className="text-sm font-semibold text-[#636E72] underline">{t("photo.change")}</button>
@@ -236,18 +240,70 @@ function PhotoBlock({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) =>
     );
 }
 
-/** Add several items in one go: pick photos, then confirm each with a couple of taps. */
+function AiStatus({ draft }: { draft: Draft }) {
+    const { t, lang } = useStore();
+    if (!draft.ai) return <p className="text-sm text-[#636E72]">{draft.photo ? t("add.colorDetected") : t("add.describe")}</p>;
+    const tone = draft.ai === "filled" ? "bg-emerald-50 text-emerald-800" : draft.ai === "reading" ? "bg-[#FF7F50]/10 text-[#1A2E4C]" : "bg-amber-50 text-amber-900";
+    // What the AI found that sits in the folded "more details" section.
+    const found = draft.ai === "filled" ? [draft.brand, draft.size, material(draft.material)?.[lang]].filter(Boolean).join(" · ") : "";
+    return (
+        <div role="status" className={`text-sm font-semibold rounded-2xl p-3 ${tone}`}>
+            <p className="flex items-center gap-2">
+                {draft.ai === "reading" ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Sparkles className="w-4 h-4 shrink-0" />}
+                {t(`ai.${draft.ai}`)}
+            </p>
+            {found && <p className="mt-1 ps-6 font-normal">{found}</p>}
+        </div>
+    );
+}
+
+/** Add several items in one go: pick photos, AI fills in each one, the user checks and saves. */
 export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-    const { t, addItems } = useStore();
+    const { t, lang, addItems } = useStore();
     const fileRef = useRef<HTMLInputElement>(null);
     const cameraRef = useRef<HTMLInputElement>(null);
     const [queue, setQueue] = useState<Draft[]>([]);
     const [index, setIndex] = useState(0);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Bumped when the sheet resets, so late AI answers for old photos are ignored.
+    const run = useRef(0);
 
-    const reset = () => { setQueue([]); setIndex(0); setError(null); };
+    const reset = () => { run.current++; setQueue([]); setIndex(0); setError(null); };
     const close = () => { reset(); onClose(); };
+
+    const update = (id: string, patch: (d: Draft) => Draft) => setQueue((q) => q.map((d) => (d.id === id ? patch(d) : d)));
+
+    /** Read each photo, fill in the details, then make the clean photo, one item at a time. */
+    const runAi = async (drafts: Draft[], token: number) => {
+        for (const d of drafts) {
+            if (run.current !== token || !d.photo) return;
+            let filled = d;
+            try {
+                const r = await analyzeItem(await dataUrlToBlob(d.photo), lang);
+                if (run.current !== token) return;
+                filled = applyAnalysis(d, r);
+                update(d.id, (cur) => applyAnalysis(cur, r));
+                if (!r.is_clothing) continue;
+            } catch (e) {
+                if (isOff(e)) {
+                    // Not configured on the server: no point trying the rest.
+                    setQueue((q) => q.map((x) => (x.ai === "reading" ? { ...x, ai: "off" } : x)));
+                    return;
+                }
+                update(d.id, (cur) => ({ ...cur, ai: "failed" }));
+            }
+            if (run.current !== token) return;
+            update(d.id, (cur) => ({ ...cur, cleaning: true }));
+            try {
+                const clean = await makeCleanPhoto(d.photo, filled);
+                update(d.id, (cur) => (cur.photo === d.photo ? { ...cur, photo: clean, altPhoto: d.photo, photoClean: true, cleaning: false } : { ...cur, cleaning: false }));
+            } catch {
+                // Keep the user's own photo; they can retry with the button.
+                update(d.id, (cur) => ({ ...cur, cleaning: false }));
+            }
+        }
+    };
 
     const onFiles = async (files: FileList | null) => {
         if (!files?.length) return;
@@ -256,22 +312,25 @@ export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () =>
         for (const f of Array.from(files).slice(0, 20)) {
             try {
                 const { dataUrl, color } = await processPhoto(f);
-                drafts.push(blankDraft(dataUrl, color));
+                drafts.push({ ...blankDraft(dataUrl, color), ai: "reading" });
             } catch {
                 setError(t("add.photoError"));
             }
         }
+        const token = ++run.current;
         setQueue(drafts); setIndex(0); setBusy(false);
+        void runAi(drafts, token);
     };
 
     const current = queue[index];
     const saveCurrent = () => {
         if (!current?.category) return;
-        if (!addItems([current as Item])) { setError(t("common.saveError")); return; }
+        if (!addItems([toItem(current)])) { setError(t("common.saveError")); return; }
         if (index + 1 < queue.length) setIndex(index + 1);
         else close();
     };
     const skip = () => (index + 1 < queue.length ? setIndex(index + 1) : close());
+    const setCurrent = (d: Draft) => update(d.id, () => d);
 
     return (
         <Sheet open={open} onClose={close} title={queue.length > 1 ? t("add.titleN", { i: index + 1, n: queue.length }) : t("add.title")} closeLabel={t("common.close")}>
@@ -296,9 +355,9 @@ export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 </div>
             ) : (
                 <div className="space-y-5">
-                    <PhotoBlock draft={current} setDraft={(d) => setQueue(queue.map((q, i) => (i === index ? d : q)))} />
-                    <p className="text-sm text-[#636E72]">{current.photo ? t("add.colorDetected") : t("add.describe")}</p>
-                    <DraftForm draft={current} setDraft={(d) => setQueue(queue.map((q, i) => (i === index ? d : q)))} />
+                    <PhotoBlock draft={current} setDraft={setCurrent} />
+                    <AiStatus draft={current} />
+                    <DraftForm key={`${current.id}-${current.ai ?? ""}`} draft={current} setDraft={setCurrent} />
                     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
                     <div className="flex gap-3 sticky bottom-0 bg-white pt-2">
                         {queue.length > 1 && <Button variant="outline" onClick={skip}>{t("add.skip")}</Button>}
@@ -333,7 +392,7 @@ export function EditItemSheet({ item, onClose }: { item: Item | null; onClose: (
                         }} className={confirmDelete ? "!border-red-500 !text-red-600" : ""}>
                             <Trash2 className="w-4 h-4" /> {confirmDelete ? t("edit.confirmDelete") : t("edit.delete")}
                         </Button>
-                        <Button className="flex-1" disabled={!draft.category} onClick={() => { updateItem(draft.id, draft as Item); onClose(); }}>{t("edit.save")}</Button>
+                        <Button className="flex-1" disabled={!draft.category} onClick={() => { updateItem(draft.id, toItem(draft)); onClose(); }}>{t("edit.save")}</Button>
                     </div>
                 </div>
             )}

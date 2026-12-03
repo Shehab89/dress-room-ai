@@ -65,8 +65,8 @@ def build_product_photo_prompt(description: str) -> str:
     )
 
 
-def _call_image_model(parts: list[dict], what: str) -> tuple[bytes, str]:
-    """Send parts to the Gemini image model and return the first image it answers with.
+def post_gemini(model: str, body: dict, what: str) -> dict:
+    """POST a generateContent request with retries and return the JSON payload.
 
     `what` names the feature in user-facing error messages, e.g. "try-on engine".
     """
@@ -74,12 +74,7 @@ def _call_image_model(parts: list[dict], what: str) -> tuple[bytes, str]:
     if not api_key:
         raise HTTPException(status_code=503, detail=f"The {what} is not configured on the server.")
 
-    model = os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
     url = f"{GEMINI_API_BASE}/models/{model}:generateContent"
-    body = {
-        "contents": [{"parts": parts}],
-        "generationConfig": {"responseModalities": ["IMAGE"]},
-    }
     headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
 
     last_error = None
@@ -88,43 +83,52 @@ def _call_image_model(parts: list[dict], what: str) -> tuple[bytes, str]:
             response = requests.post(url, json=body, headers=headers, timeout=TIMEOUT_SECONDS)
         except (requests.Timeout, requests.ConnectionError) as exc:
             last_error = exc
-            logger.warning("Image model request failed (attempt %d): %s", attempt, exc)
+            logger.warning("Gemini request failed (attempt %d): %s", attempt, exc)
             continue
 
         if response.status_code in RETRYABLE_STATUS and attempt < MAX_ATTEMPTS:
-            logger.warning("Image model returned %d, retrying", response.status_code)
+            logger.warning("Gemini returned %d, retrying", response.status_code)
             continue
 
         if response.status_code == 429:
             raise HTTPException(status_code=429, detail=f"The {what} is busy. Please try again in a minute.")
         if not response.ok:
-            logger.error("Image model error %d: %s", response.status_code, response.text[:500])
-            raise HTTPException(status_code=502, detail=f"The {what} could not create this image.")
+            logger.error("Gemini error %d: %s", response.status_code, response.text[:500])
+            raise HTTPException(status_code=502, detail=f"The {what} could not process this photo.")
 
         try:
-            payload = response.json()
+            return response.json()
         except ValueError:
-            logger.error("Image model returned non-JSON response")
+            logger.error("Gemini returned non-JSON response")
             raise HTTPException(status_code=502, detail=f"The {what} returned an unexpected response.")
-
-        image = _extract_image(payload)
-        if image is None:
-            # Usually a safety block: the model answers without an image.
-            reasons = [c.get("finishReason") for c in payload.get("candidates") or []]
-            block = (payload.get("promptFeedback") or {}).get("blockReason")
-            logger.warning("No image in response (finishReason=%s, blockReason=%s)", reasons, block)
-            raise HTTPException(
-                status_code=422,
-                detail=f"The {what} couldn't create an image from this photo. Try a different photo.",
-            )
-        return image
 
     if isinstance(last_error, requests.Timeout):
         raise HTTPException(status_code=504, detail=f"The {what} took too long. Please try again.")
     raise HTTPException(status_code=502, detail=f"Could not reach the {what}.")
 
 
-def _image_part(jpeg: bytes) -> dict:
+def _call_image_model(parts: list[dict], what: str) -> tuple[bytes, str]:
+    """Send parts to the Gemini image model and return the first image it answers with."""
+    model = os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
+    body = {
+        "contents": [{"parts": parts}],
+        "generationConfig": {"responseModalities": ["IMAGE"]},
+    }
+    payload = post_gemini(model, body, what)
+    image = _extract_image(payload)
+    if image is None:
+        # Usually a safety block: the model answers without an image.
+        reasons = [c.get("finishReason") for c in payload.get("candidates") or []]
+        block = (payload.get("promptFeedback") or {}).get("blockReason")
+        logger.warning("No image in response (finishReason=%s, blockReason=%s)", reasons, block)
+        raise HTTPException(
+            status_code=422,
+            detail=f"The {what} couldn't create an image from this photo. Try a different photo.",
+        )
+    return image
+
+
+def image_part(jpeg: bytes) -> dict:
     return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode("ascii")}}
 
 
@@ -134,7 +138,7 @@ def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tupl
     Returns the generated image bytes and their media type.
     """
     return _call_image_model(
-        [{"text": build_tryon_instruction(garment_prompt)}, _image_part(user_image_bytes)],
+        [{"text": build_tryon_instruction(garment_prompt)}, image_part(user_image_bytes)],
         "try-on engine",
     )
 
@@ -142,7 +146,7 @@ def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tupl
 def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:
     """Turn a phone photo of a garment (JPEG bytes) into a clean white-background product photo."""
     return _call_image_model(
-        [{"text": build_clean_photo_instruction(description)}, _image_part(photo_bytes)],
+        [{"text": build_clean_photo_instruction(description)}, image_part(photo_bytes)],
         "photo clean-up",
     )
 

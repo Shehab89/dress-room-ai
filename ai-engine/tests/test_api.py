@@ -104,3 +104,32 @@ def test_clean_photo_not_configured_is_503(monkeypatch):
 def test_clean_photo_rejects_non_image():
     r = client.post("/api/photos/clean", files={"file": ("a.txt", b"hi", "text/plain")})
     assert r.status_code == 400
+
+
+def test_items_analyze_validates_options():
+    r = client.post("/api/items/analyze", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")}, data={"options": "nope"})
+    assert r.status_code == 400
+    r = client.post("/api/items/analyze", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")}, data={"options": "{}"})
+    assert r.status_code == 400
+
+
+def test_items_analyze_returns_data():
+    result = {"type": "jeans"}
+    with patch("routes.items.analyze_item", return_value=result) as analyze:
+        r = client.post(
+            "/api/items/analyze",
+            files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+            data={"options": '{"types": ["jeans"], "colors": ["blue"]}', "lang": "ar"},
+        )
+    assert r.status_code == 200 and r.json()["data"] == result
+    assert analyze.call_args.args[2] == "ar"
+
+
+def test_items_analyze_not_configured_is_503(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    r = client.post(
+        "/api/items/analyze",
+        files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"options": '{"types": ["jeans"], "colors": ["blue"]}'},
+    )
+    assert r.status_code == 503

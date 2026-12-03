@@ -1,6 +1,8 @@
 # Dress Room AI Engine
 
-FastAPI service for body-shape analysis (MediaPipe), virtual try-on and clothing photo clean-up.
+FastAPI service for body-shape analysis (MediaPipe), virtual try-on, reading clothing photos and clothing photo clean-up.
+
+All AI features use `GEMINI_API_KEY`. Models can be changed with `GEMINI_IMAGE_MODEL` (images) and `GEMINI_VISION_MODEL` (reading photos, default `gemini-flash-latest`).
 
 ## Run locally
 
@@ -23,6 +25,7 @@ Run the tests with `python -m pytest`.
 | GET | `/` | | Health check, and whether try-on is configured |
 | POST | `/api/biometrics/analyze` | `file` (image) | Shoulder, waist and hip widths and an estimated body shape |
 | POST | `/api/tryon/generate` | `file` (image), `garment_prompt` | The generated image |
+| POST | `/api/items/analyze` | `file` (image), `options` (JSON of allowed ids: types, colors, patterns, materials, brands), `lang` | `{data: {is_clothing, type, color, pattern, material, brand, size, warmth, formality, long_sleeves, long_length, name}}`. Brand and size only when a label is readable |
 | POST | `/api/photos/clean` | `file` (image), optional `description` | A clean product photo of the garment on a white background |
 
 Errors come back as `{"detail": "..."}` with a message that is safe to show users:

@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routes import biometrics, photos, tryon
+from routes import biometrics, items, photos, tryon
 
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -34,6 +34,7 @@ app.add_middleware(
 app.include_router(biometrics.router)
 app.include_router(tryon.router)
 app.include_router(photos.router)
+app.include_router(items.router)
 
 
 @app.get("/")
