@@ -7,6 +7,7 @@ import {
     Search, Sparkles, ShoppingBag, ArrowLeftRight, User, Image as ImageIcon,
     Loader2, AlertCircle, Download, X, Upload,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { generateTryOn, AiEngineError, type BodyShape } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl, loadProfile, saveProfile } from "@/lib/profile";
 
@@ -160,14 +161,7 @@ export default function Workspace() {
 
             {/* 1. The Sticky Navigation Bar (Minimal & High Contrast) */}
             <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-lg border-b border-[#1A2E4C]/10 px-4 sm:px-6 py-4 flex items-center justify-between">
-                <Link href="/" className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-[#1A2E4C] rounded-lg flex items-center justify-center">
-                        <span className="text-white font-bold" style={{ fontFamily: 'var(--font-montserrat)' }}>DR</span>
-                    </div>
-                    <span className="text-xl font-bold tracking-tight" style={{ fontFamily: 'var(--font-montserrat)' }}>
-                        Dress Room <span className="text-[#FF7F50]">AI</span>
-                    </span>
-                </Link>
+                <BrandLogo size="sm" />
 
                 <div className="flex items-center gap-4">
                     <Link

@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { Camera, Ruler, Palette, ChevronRight, ChevronLeft, Check, Sparkles, Loader2, AlertCircle } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { analyzeBody, AiEngineError, type BodyShape } from "@/lib/ai-engine";
 import { fileToDataUrl, loadProfile, saveProfile, type Profile } from "@/lib/profile";
 
@@ -15,24 +16,6 @@ const MAX_PHOTO_MB = 10;
 // ==========================================
 // Light Minimalist Onboarding (Apple / High-Fashion Aesthetic)
 // ==========================================
-
-// Custom SVG Logo Component for Dress Room AI
-const DressRoomLogo = () => (
-    <div className="flex items-center gap-3 mb-8">
-        <div className="relative flex items-center justify-center w-12 h-12 bg-slate-900 rounded-2xl shadow-md overflow-hidden">
-            {/* Minimalist Hanger icon intertwined with AI Sparkles */}
-            <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white absolute">
-                <path d="M12 4V2M12 4C10.8954 4 10 4.89543 10 6C10 7.10457 10.8954 8 12 8C13.1046 8 14 7.10457 14 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M12 8L4 14C3.44772 14.4142 3 15.1458 3 16C3 17.1046 3.89543 18 5 18H19C20.1046 18 21 17.1046 21 16C21 15.1458 20.5523 14.4142 20 14L12 8Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-            <Sparkles className="w-3 h-3 text-amber-300 absolute top-2 right-2 animate-pulse" />
-        </div>
-        <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">Dress Room</h1>
-            <p className="text-[10px] font-semibold text-slate-500 tracking-[0.2em] uppercase">AI Stylist</p>
-        </div>
-    </div>
-);
 
 export default function OnboardingForm() {
     const router = useRouter();
@@ -160,12 +143,12 @@ export default function OnboardingForm() {
 
     return (
         // Clean, bright background focusing on typography and shadows
-        <div className="min-h-screen bg-[#FBFBFD] text-slate-900 flex flex-col items-center justify-center p-4 font-sans overflow-hidden">
+        <div className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C] flex flex-col items-center justify-center p-4 font-sans overflow-hidden">
             
             {/* Main Premium White Card */}
             <div className="w-full max-w-2xl bg-white border border-slate-200/60 rounded-[2rem] p-6 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative z-10">
                 
-                <DressRoomLogo />
+                <div className="mb-8"><BrandLogo /></div>
                 
                 {/* Progress Header */}
                 <div className="flex items-center justify-between mb-10 pb-6 border-b border-slate-100">
@@ -183,7 +166,7 @@ export default function OnboardingForm() {
                                 initial={false}
                                 animate={{ 
                                     width: step === i ? 32 : 8, 
-                                    backgroundColor: step >= i ? "#0F172A" : "#E2E8F0" 
+                                    backgroundColor: step >= i ? "#1A2E4C" : "#E2E8F0" 
                                 }}
                                 className="h-2 rounded-full"
                             />
@@ -286,7 +269,7 @@ export default function OnboardingForm() {
                                                 onClick={() => { setSelectedShape(shape); setError(null); }}
                                                 className={`p-4 rounded-xl border text-sm font-medium transition-all duration-300 ${
                                                     selectedShape === shape 
-                                                    ? 'border-slate-900 bg-slate-900 text-white shadow-md scale-[1.02]' 
+                                                    ? 'border-[#1A2E4C] bg-[#1A2E4C] text-white shadow-md scale-[1.02]' 
                                                     : 'border-slate-200 text-slate-600 bg-white hover:border-slate-300 hover:bg-slate-50'
                                                 }`}
                                             >
@@ -346,7 +329,7 @@ export default function OnboardingForm() {
                     <button 
                         type="button"
                         onClick={handleNext}
-                        className="group flex items-center px-8 py-3 bg-slate-900 text-white text-sm font-medium rounded-full hover:bg-slate-800 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
+                        className="group flex items-center px-8 py-3 bg-[#FF7F50] text-white text-sm font-semibold rounded-full hover:bg-[#FF7F50]/90 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
                     >
                         {step === 3 ? "Initialize AI" : "Next Phase"}
                         <ChevronRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
