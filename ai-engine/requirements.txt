@@ -1,7 +1,7 @@
 fastapi==0.110.0
 uvicorn==0.29.0
-# mediapipe 0.10.11 ships wheels for Python 3.8-3.11 and still provides mp.solutions.pose
-mediapipe==0.10.11
+# mediapipe 0.10.21: still ships Python 3.11 wheels and mp.solutions.pose (0.10.11 was removed from PyPI)
+mediapipe==0.10.21
 numpy<2
 python-dotenv==1.0.1
 python-multipart==0.0.9
