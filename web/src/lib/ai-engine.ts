@@ -11,7 +11,6 @@ export interface BodyMetrics {
     shoulder_to_hip_ratio: number;
     waist_to_hip_ratio: number | null;
     estimated_body_shape: BodyShape;
-    method: "silhouette" | "landmarks";
 }
 
 export class AiEngineError extends Error {
