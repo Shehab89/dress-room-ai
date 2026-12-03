@@ -86,6 +86,8 @@ export interface Item {
 
 export type Wear = "women" | "men" | "all";
 export type Fit = "slim" | "regular" | "loose";
+export type Build = "slim" | "average" | "athletic" | "curvy" | "heavy";
+export const BUILDS: Build[] = ["slim", "average", "athletic", "curvy", "heavy"];
 export const FITS: Fit[] = ["slim", "regular", "loose"];
 export type HeadwearPref = "cold" | "always" | "never";
 
@@ -109,6 +111,9 @@ export interface Profile {
     heightCm?: number;
     /** Optional body measurements in cm, for the AI preview. */
     shoulderCm?: number;
+    /** Optional weight in kg and body build, so the AI picture keeps their real shape. */
+    weightKg?: number;
+    build?: Build;
     chestCm?: number;
     waistCm?: number;
     onboarded: boolean;

@@ -176,3 +176,4 @@ def test_tryon_pose_follows_gender():
     assert "feminine fashion-model pose" in women and "masculine" not in women
     assert "masculine fashion-model stance" in men and "feminine" not in men
     assert "shoulder width" in men
+    assert "Never slim them down" in men

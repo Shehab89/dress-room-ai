@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/tryon", tags=["Virtual Try-On"])
 
 MAX_PROMPT_LENGTH = 800
-MAX_PERSON_LENGTH = 400
+MAX_PERSON_LENGTH = 600
 MAX_GARMENTS = 6
 
 

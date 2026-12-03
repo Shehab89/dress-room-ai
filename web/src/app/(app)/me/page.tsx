@@ -8,7 +8,8 @@ import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
 import { ageFrom, usualSizes } from "@/lib/sizes";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
-import { Button, Card, buttonClass } from "@/components/ui-kit";
+import { Button, Card, Chip, buttonClass } from "@/components/ui-kit";
+import { BUILDS } from "@/lib/wardrobe";
 
 export default function MePage() {
     const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
@@ -119,6 +120,21 @@ export default function MePage() {
                     </label>
                     <p className="col-span-3 text-xs text-[#636E72]">{t("me.measureHint")}</p>
                 </div>
+                <label className="block max-w-[50%]">
+                    <span className="text-sm font-semibold">{t("me.weight")}</span>
+                    <input type="number" inputMode="numeric" min={30} max={250} placeholder="75"
+                        value={profile.weightKg ?? ""}
+                        onChange={(e) => updateProfile({ weightKg: e.target.value ? Number(e.target.value) : undefined })}
+                        className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                </label>
+                <fieldset>
+                    <legend className="text-sm font-semibold mb-2">{t("me.build")}</legend>
+                    <div className="flex flex-wrap gap-2">
+                        {BUILDS.map((b) => (
+                            <Chip key={b} selected={profile.build === b} onClick={() => updateProfile({ build: profile.build === b ? undefined : b })}>{t(`build.${b}`)}</Chip>
+                        ))}
+                    </div>
+                </fieldset>
                 <div>
                     <p className="text-sm font-semibold">{t("me.usualSizes")}</p>
                     {usual.length ? (
