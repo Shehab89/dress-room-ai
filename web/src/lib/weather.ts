@@ -3,6 +3,8 @@ import { arabicVariants, englishCityName, isArabic } from "./city-names";
 
 export interface Weather {
     tempC: number;
+    /** Feels-like temperature used to choose clothes. */
+    feelsC: number;
     minC: number;
     maxC: number;
     rain: boolean;
@@ -56,13 +58,15 @@ export async function findCity(query: string, lang: string): Promise<Place[]> {
 export async function getWeather(place: Place, signal?: AbortSignal): Promise<Weather> {
     const url =
         `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
-        `&current=temperature_2m,precipitation&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+        `&current=temperature_2m,apparent_temperature,precipitation&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max` +
         `&timezone=auto&forecast_days=1`;
     const res = await fetch(url, { signal });
     if (!res.ok) throw new Error("weather failed");
     const j = await res.json();
     return {
         tempC: Math.round(j.current.temperature_2m),
+        // What dressing should follow: how it feels (wind, damp), and never warmer than the day's high feels.
+        feelsC: Math.round(Math.min(j.current.apparent_temperature ?? j.current.temperature_2m, j.daily.apparent_temperature_max?.[0] ?? Infinity)),
         minC: Math.round(j.daily.temperature_2m_min[0]),
         maxC: Math.round(j.daily.temperature_2m_max[0]),
         rain: (j.daily.precipitation_probability_max?.[0] ?? 0) >= 50 || j.current.precipitation > 0,

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, CloudRain, MapPin, MessageCircle, Shuffle, Sparkles, Shirt, ArrowRight } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { getWeather, type Weather } from "@/lib/weather";
-import { missingBasics, occasionContext, suggestOutfits, tempBand, type TempBand } from "@/lib/stylist";
+import { missingBasics, occasionContext, seasonBand, suggestOutfits, tempBand, type TempBand } from "@/lib/stylist";
 import { gapIdeas } from "@/lib/gaps";
 import { OCCASIONS, type Occasion } from "@/lib/wardrobe";
 import { ItemVisual } from "@/components/item-visual";
@@ -27,7 +27,7 @@ export default function TodayPage() {
     const { t, label, profile, items, markWorn, events } = useStore();
     const [weather, setWeather] = useState<Weather | null>(null);
     const [weatherFailed, setWeatherFailed] = useState(false);
-    const [band, setBand] = useState<TempBand>("cool");
+    const [band, setBand] = useState<TempBand>(() => seasonBand());
     const [bandTouched, setBandTouched] = useState(false);
     const [occasion, setOccasion] = useState<Occasion>("everyday");
     const [seed, setSeed] = useState(0);
@@ -46,7 +46,7 @@ export default function TodayPage() {
         return () => ctrl.abort();
     }, [profile.city]);
 
-    const effectiveBand = weather && !bandTouched ? tempBand(weather.tempC) : band;
+    const effectiveBand = weather && !bandTouched ? tempBand(weather.feelsC) : band;
 
     const missing = missingBasics(items, profile.modest);
     const outfits = useMemo(
@@ -80,6 +80,7 @@ export default function TodayPage() {
                             <span className="text-sm text-[#636E72] leading-tight">
                                 <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{profile.city?.name.split(",")[0]}</span>
                                 {t("today.minmax", { min: weather.minC, max: weather.maxC })}
+                                {weather.feelsC !== weather.tempC && <span className="block">{t("today.feels", { n: weather.feelsC })}</span>}
                             </span>
                             {weather.rain && <span className="flex items-center gap-1 text-sm bg-blue-50 text-blue-700 px-2 py-1 rounded-full"><CloudRain className="w-4 h-4" />{t("today.rain")}</span>}
                         </p>

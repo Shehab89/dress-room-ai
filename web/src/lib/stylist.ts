@@ -137,8 +137,17 @@ const OPEN_SHOES = new Set(["sandals", "arabic-sandals", "slides", "flip-flops",
  */
 function rankOutfits(items: Item[], ctx: StyleContext, seed = 0, must?: Item): Outfit[] {
     const ok = items.filter((i) => modestOk(i, ctx.profile.modest));
-    const by = (c: Category) => (must?.category === c ? [must] : ok.filter((i) => i.category === c));
-    const tops = by("top"), bottoms = by("bottom"), dresses = must && must.category !== "dress" ? ok.filter((i) => i.category === "dress") : by("dress");
+    // Weather first: only pieces right for today, unless the wardrobe has none in that category.
+    const fit = (pool: Item[]) => {
+        const good = pool.filter((i) => i === must || suitsWeather(i, ctx.band));
+        return good.length ? good : pool;
+    };
+    const by = (c: Category) => (must?.category === c ? [must] : fit(ok.filter((i) => i.category === c)));
+    let tops = by("top"), bottoms = by("bottom"), dresses = must && must.category !== "dress" ? fit(ok.filter((i) => i.category === "dress")) : by("dress");
+    // Don't fall back to a summer base when another base suits the weather.
+    const goodBase = (b: Item) => b === must || suitsWeather(b, ctx.band);
+    const anyGoodBase = dresses.some(goodBase) || (tops.some(goodBase) && bottoms.some(goodBase));
+    if (anyGoodBase) { tops = tops.filter(goodBase); bottoms = bottoms.filter(goodBase); dresses = dresses.filter(goodBase); }
     const outers = by("outer"), shoes = by("shoes"), socks = by("socks"), headwear = by("headwear"), accessories = by("accessory");
 
     let bases: Item[][] = [...dresses.map((d) => [d])];
@@ -235,7 +244,8 @@ export function suitsWeather(item: Item, band: TempBand): boolean {
     if (item.category === "headwear") return band === "cold" ? item.warmth >= 2 : band === "hot" ? item.warmth === 1 : true;
     if (item.category === "outer") return band === "cold" ? item.warmth === 3 : band === "cool" ? item.warmth >= 2 : band === "mild" ? item.warmth <= 2 : false;
     const ideal = { cold: 3, cool: 2, mild: 2, hot: 1 }[band];
-    if (band === "cold" && item.category === "bottom" && !item.longLength) return false;
+    if ((band === "cold" || band === "cool") && item.category === "bottom" && !item.longLength) return false;
+    if (band === "cold" && (item.category === "top" || item.category === "dress") && !item.longSleeves && item.warmth < 2) return false;
     return Math.abs(item.warmth - ideal) <= (band === "cold" ? 1 : band === "hot" ? 0 : 1);
 }
 

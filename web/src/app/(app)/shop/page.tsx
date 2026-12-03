@@ -20,7 +20,7 @@ export default function ShopPage() {
     useEffect(() => {
         if (!profile.city) return;
         const ctrl = new AbortController();
-        getWeather(profile.city, ctrl.signal).then((w) => setTemp(w.tempC)).catch(() => {});
+        getWeather(profile.city, ctrl.signal).then((w) => setTemp(w.feelsC)).catch(() => {});
         return () => ctrl.abort();
     }, [profile.city]);
     const band: TempBand = temp !== null ? tempBand(temp) : seasonBand();
