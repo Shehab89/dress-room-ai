@@ -1,4 +1,5 @@
 // Weather via Open-Meteo (free, no API key). Falls back to manual choice when offline.
+import { arabicVariants, englishCityName, isArabic } from "./city-names";
 
 export interface Weather {
     tempC: number;
@@ -9,7 +10,7 @@ export interface Weather {
 
 export interface Place { name: string; lat: number; lon: number }
 
-export async function findCity(query: string, lang: string): Promise<Place[]> {
+async function geocode(query: string, lang: string): Promise<Place[]> {
     const url = `https://geocoding-api.open-meteo.com/v1/search?count=5&language=${lang}&name=${encodeURIComponent(query)}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error("geocoding failed");
@@ -19,6 +20,37 @@ export async function findCity(query: string, lang: string): Promise<Place[]> {
         lat: r.latitude,
         lon: r.longitude,
     }));
+}
+
+/** OpenStreetMap search: knows the Arabic names of far more places than the weather geocoder. */
+async function osmSearch(query: string, lang: string): Promise<Place[]> {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&featureType=settlement&accept-language=${lang}&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const json: { display_name: string; lat: string; lon: string }[] = await res.json();
+    return json.map((r) => {
+        const parts = r.display_name.split(",").map((p) => p.trim());
+        return { name: parts.length > 1 ? `${parts[0]}, ${parts[parts.length - 1]}` : parts[0], lat: Number(r.lat), lon: Number(r.lon) };
+    });
+}
+
+/**
+ * Find a city by name. Arabic spellings vary (ايندهوفن / آيندهوفن), and the weather
+ * geocoder only matches its own spelling, so for Arabic we also try the known
+ * English name, other common spellings, and finally OpenStreetMap.
+ */
+export async function findCity(query: string, lang: string): Promise<Place[]> {
+    const q = query.trim();
+    const first = await geocode(q, lang);
+    if (first.length || !isArabic(q)) return first;
+
+    const english = englishCityName(q);
+    const tries = [...(english ? [english] : []), ...arabicVariants(q)];
+    for (const t of tries) {
+        const found = await geocode(t, lang);
+        if (found.length) return found;
+    }
+    try { return await osmSearch(q, lang); } catch { return []; }
 }
 
 export async function getWeather(place: Place, signal?: AbortSignal): Promise<Weather> {
