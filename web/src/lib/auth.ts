@@ -1,0 +1,90 @@
+"use client";
+
+// Accounts: email + password through Supabase Auth. The wardrobe itself still
+// lives on the phone; the account is who you are across devices.
+
+import { useEffect, useState } from "react";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY ?? "";
+
+export const accountsEnabled = !!(URL && KEY);
+
+let client: SupabaseClient | null = null;
+function sb(): SupabaseClient {
+    if (!accountsEnabled) throw new AuthError("not-configured");
+    client ??= createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    return client;
+}
+
+export class AuthError extends Error {
+    /** A translation key suffix under "auth.err.". */
+    constructor(public code: string) { super(code); }
+}
+
+export interface Account { id: string; email: string; name: string }
+
+const toAccount = (u: User | null | undefined): Account | null =>
+    u ? { id: u.id, email: u.email ?? "", name: (u.user_metadata?.name as string | undefined) ?? "" } : null;
+
+// Map Supabase messages to our own short, translated ones.
+function fail(e: { message?: string; code?: string; status?: number } | null): never {
+    const m = (e?.code ?? e?.message ?? "").toLowerCase();
+    if (m.includes("invalid_credentials") || m.includes("invalid login")) throw new AuthError("wrong");
+    if (m.includes("email_not_confirmed") || m.includes("not confirmed")) throw new AuthError("unconfirmed");
+    if (m.includes("user_already_exists") || m.includes("already registered")) throw new AuthError("exists");
+    if (m.includes("weak_password") || m.includes("password should")) throw new AuthError("weak");
+    if (m.includes("email_address_invalid") || m.includes("invalid format") || m.includes("validate email")) throw new AuthError("email");
+    if (m.includes("rate") || e?.status === 429) throw new AuthError("rate");
+    throw new AuthError("generic");
+}
+
+const home = () => (typeof window === "undefined" ? undefined : `${window.location.origin}/today/`);
+
+/** Returns true when the user must confirm their email before signing in. */
+export async function signUp(name: string, email: string, password: string): Promise<boolean> {
+    const { data, error } = await sb().auth.signUp({
+        email: email.trim(), password,
+        options: { data: { name: name.trim() }, emailRedirectTo: home() },
+    });
+    if (error) fail(error);
+    // Supabase hides "already registered" behind an empty identities list.
+    if (data.user && data.user.identities?.length === 0) throw new AuthError("exists");
+    return !data.session;
+}
+
+export async function signIn(email: string, password: string): Promise<Account> {
+    const { data, error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
+    if (error) fail(error);
+    return toAccount(data.user)!;
+}
+
+export async function signOut() {
+    if (accountsEnabled) await sb().auth.signOut();
+}
+
+export async function sendReset(email: string) {
+    const { error } = await sb().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: typeof window === "undefined" ? undefined : `${window.location.origin}/reset/`,
+    });
+    if (error) fail(error);
+}
+
+export async function setNewPassword(password: string) {
+    const { error } = await sb().auth.updateUser({ password });
+    if (error) fail(error);
+}
+
+/** The signed-in account, kept up to date. `undefined` while loading. */
+export function useAccount(): Account | null | undefined {
+    const [account, setAccount] = useState<Account | null | undefined>(accountsEnabled ? undefined : null);
+    useEffect(() => {
+        if (!accountsEnabled) return;
+        const auth = sb().auth;
+        auth.getSession().then(({ data }) => setAccount(toAccount(data.session?.user)));
+        const { data } = auth.onAuthStateChange((_e, session) => setAccount(toAccount(session?.user)));
+        return () => data.subscription.unsubscribe();
+    }, []);
+    return account;
+}

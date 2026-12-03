@@ -1,18 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { BrandLogo } from "@/components/brand-logo";
 import { LangToggle } from "@/components/lang-toggle";
+import { accountsEnabled, useAccount } from "@/lib/auth";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
 import { Button } from "@/components/ui-kit";
 
 // Three short, skippable steps. Everything can be changed later under "Me".
 export default function StartPage() {
     const { t, ready, profile, updateProfile, items } = useStore();
+    const account = useAccount();
     const router = useRouter();
     const [step, setStep] = useState(0);
 
@@ -27,7 +30,10 @@ export default function StartPage() {
         <div className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C] flex flex-col">
             <header className="max-w-xl w-full mx-auto px-4 h-16 flex items-center justify-between">
                 <BrandLogo size="sm" />
-                <LangToggle />
+                <div className="flex items-center gap-1">
+                    {accountsEnabled && account === null && <Link href="/signin" className="text-sm font-semibold px-3 py-2 rounded-full hover:bg-[#1A2E4C]/5">{t("auth.signIn")}</Link>}
+                    <LangToggle />
+                </div>
             </header>
             <main className="flex-1 max-w-xl w-full mx-auto px-4 pb-10">
                 <div className="flex gap-2 my-4" aria-hidden="true">

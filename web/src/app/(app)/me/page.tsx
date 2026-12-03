@@ -2,15 +2,17 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, LogOut, Trash2, UserRound } from "lucide-react";
+import { accountsEnabled, signOut, useAccount } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
 import { ageFrom, usualSizes } from "@/lib/sizes";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
-import { Button, Card } from "@/components/ui-kit";
+import { Button, Card, buttonClass } from "@/components/ui-kit";
 
 export default function MePage() {
     const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
+    const account = useAccount();
     const fileRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
 
@@ -29,6 +31,32 @@ export default function MePage() {
     return (
         <div className="space-y-5">
             <h1 className="text-2xl sm:text-3xl font-bold">{t("me.title")}</h1>
+
+            {accountsEnabled && account !== undefined && (
+                <Card className="space-y-3">
+                    <h2 className="text-lg font-bold">{t("auth.account")}</h2>
+                    {account ? (
+                        <div className="flex items-center gap-3">
+                            <span className="w-11 h-11 rounded-full bg-[#1A2E4C] text-white flex items-center justify-center font-bold shrink-0">
+                                {(account.name || account.email).charAt(0).toUpperCase()}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                {account.name && <p className="font-semibold truncate">{account.name}</p>}
+                                <p className="text-sm text-[#636E72] truncate">{t("auth.signedInAs", { email: account.email })}</p>
+                            </div>
+                            <Button variant="ghost" onClick={() => signOut()}><LogOut className="w-4 h-4" />{t("auth.signOut")}</Button>
+                        </div>
+                    ) : (
+                        <>
+                            <p className="text-sm text-[#636E72]">{t("auth.accountHint")}</p>
+                            <div className="grid grid-cols-2 gap-3">
+                                <Link href="/signup" className={buttonClass("primary")}><UserRound className="w-4 h-4" />{t("auth.create")}</Link>
+                                <Link href="/signin" className={buttonClass("outline")}>{t("auth.signIn")}</Link>
+                            </div>
+                        </>
+                    )}
+                </Card>
+            )}
 
             <Card className="space-y-4">
                 <label className="block">
@@ -152,6 +180,7 @@ export default function MePage() {
             <Card className="space-y-3">
                 <h2 className="text-lg font-bold">{t("me.data")}</h2>
                 <p className="text-sm text-[#636E72]">{t("me.dataBody")} <Link href="/privacy" className="underline font-semibold">{t("footer.privacy")}</Link></p>
+                <p className="text-sm text-[#636E72]"><Link href="/about" className="underline font-semibold">{t("footer.about")}</Link> · {t("about.builtBy")}</p>
                 <div className="flex flex-wrap gap-3">
                     <Button variant="outline" className={confirm ? "!border-red-500 !text-red-600" : ""} onClick={() => {
                         if (!confirm) { setConfirm(true); return; }

@@ -73,6 +73,7 @@ export default function LandingPage() {
                     <BrandLogo size="sm" />
                     <div className="flex items-center gap-2">
                         <LangToggle />
+                        {!profile.onboarded && <Link href="/signin" className={buttonClass("ghost", "!min-h-10 text-sm")}>{t("auth.signIn")}</Link>}
                         <Link href={startHref} className={buttonClass("primary", "!min-h-10 text-sm hidden sm:inline-flex")}>{profile.onboarded ? t("landing.openApp") : t("landing.cta")}</Link>
                     </div>
                 </div>
