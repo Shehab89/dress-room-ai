@@ -56,7 +56,7 @@ export default function ShopPage() {
             )}
 
             <ul className="grid sm:grid-cols-2 gap-4">
-                {list.map(({ item, n, size, pairs, fills }) => (
+                {list.map(({ item, n, size, pairs, fills, brands }) => (
                     <li key={item.id}>
                         <Card className="h-full flex flex-col gap-4">
                             <div className="flex gap-4">
@@ -65,11 +65,30 @@ export default function ShopPage() {
                                     <p className="font-semibold leading-tight">{label(item)}</p>
                                     {fills && <p className="flex gap-2 text-sm font-semibold text-amber-800"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{t(`shop.fills.${fills}`)}</p>}
                                     {n > 0 && <p className="flex gap-2 text-sm text-emerald-800"><Sparkles className="w-4 h-4 shrink-0 mt-0.5" />{t("shop.makes", { n })}</p>}
-                                    {size && (
-                                        <p className="flex gap-2 text-sm text-[#1A2E4C]"><Ruler className="w-4 h-4 shrink-0 mt-0.5 text-[#FF7F50]" />{t("shop.sizeUsual", { size: size.size })}</p>
-                                    )}
                                 </div>
                             </div>
+
+                            <dl className="grid grid-cols-3 gap-2 text-center">
+                                <div className="rounded-xl bg-[#F4F7F6] px-2 py-2">
+                                    <dt className="text-[11px] text-[#636E72]">{t("shop.brand")}</dt>
+                                    <dd className="text-sm font-bold leading-tight">{brands[0]?.brand.name ?? "—"}</dd>
+                                </div>
+                                <div className="rounded-xl bg-[#F4F7F6] px-2 py-2">
+                                    <dt className="text-[11px] text-[#636E72]">{t("shop.color")}</dt>
+                                    <dd className="text-sm font-bold leading-tight">{t(`color.${item.color}`)}</dd>
+                                </div>
+                                <div className="rounded-xl bg-[#F4F7F6] px-2 py-2">
+                                    <dt className="text-[11px] text-[#636E72] flex items-center justify-center gap-1"><Ruler className="w-3 h-3 text-[#FF7F50]" />{t("shop.size")}</dt>
+                                    <dd className="text-sm font-bold leading-tight">{size?.size ?? "—"}</dd>
+                                </div>
+                            </dl>
+                            {brands.length > 0 && (
+                                <p className="text-xs text-[#636E72] -mt-2">
+                                    {brands[0].owned ? t("shop.brandOwned", { brand: brands[0].brand.name }) : t("shop.brandTier", { budget: profile.budget })}
+                                    {size?.fromBrand ? ` ${t("shop.sizeFromBrand", { brand: brands[0].brand.name })}` : !size ? ` ${t("shop.noSize")}` : ""}
+                                    {brands[1] ? ` ${t("shop.alsoTry", { brand: brands[1].brand.name })}` : ""}
+                                </p>
+                            )}
 
                             {pairs.length > 0 && (
                                 <div>
@@ -85,7 +104,7 @@ export default function ShopPage() {
                                 </div>
                             )}
 
-                            <a href={findInStoresUrl(item, profile.budget)} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "mt-auto w-full")}>
+                            <a href={findInStoresUrl(item, profile.budget, brands[0]?.brand.name)} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "mt-auto w-full")}>
                                 {t("shop.find")} <ExternalLink className="w-4 h-4" />
                             </a>
                         </Card>

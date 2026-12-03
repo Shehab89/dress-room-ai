@@ -280,7 +280,10 @@ export function similarOwned(candidate: Item, items: Item[]): Item[] {
 
 /** The user's usual size for a brand, or for the category across brands. */
 export function sizeHint(candidate: Item, items: Item[]): { size: string; fromBrand: boolean } | null {
-    const sized = items.filter((i) => i.size && (i.category === candidate.category || (candidate.category === "dress" && i.category === "top")));
+    // Coats and dresses follow the top size, socks the shoe size, when none are sized yet.
+    const near: Partial<Record<Category, Category>> = { dress: "top", outer: "top", socks: "shoes" };
+    let sized = items.filter((i) => i.size && i.category === candidate.category);
+    if (!sized.length && near[candidate.category]) sized = items.filter((i) => i.size && i.category === near[candidate.category]);
     const sameBrand = sized.filter((i) => i.brand && candidate.brand && i.brand.toLowerCase() === candidate.brand.toLowerCase());
     const pool = sameBrand.length ? sameBrand : sized;
     if (!pool.length) return null;

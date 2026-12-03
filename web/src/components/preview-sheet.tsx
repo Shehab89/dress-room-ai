@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Download, ImagePlus, Loader2, Sparkles } from "lucide-react";
+import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { generateTryOn, AiEngineError } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
@@ -18,6 +18,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const abortRef = useRef<AbortController | null>(null);
+    const blobRef = useRef<Blob | null>(null);
 
     useEffect(() => () => abortRef.current?.abort(), []);
     useEffect(() => () => { if (result) URL.revokeObjectURL(result); }, [result]);
@@ -46,6 +47,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                 garments,
                 person: personSummary(profile, wardrobe),
             });
+            blobRef.current = blob;
             setResult(URL.createObjectURL(blob));
         } catch (e) {
             if ((e as Error).name === "AbortError") return;
@@ -57,6 +59,23 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         } finally {
             if (!ctrl.signal.aborted) setLoading(false);
         }
+    };
+
+    // Share the picture to WhatsApp (or any app) to ask a friend. Phones get the
+    // system share sheet with the image attached; elsewhere, open WhatsApp with a
+    // message and save the picture so it can be attached by hand.
+    const share = async () => {
+        const blob = blobRef.current;
+        if (!blob) return;
+        const text = t("preview.shareText");
+        const file = new File([blob], "dress-room-look.png", { type: blob.type || "image/png" });
+        if (navigator.canShare?.({ files: [file] })) {
+            try { await navigator.share({ files: [file], text }); return; }
+            catch (e) { if ((e as Error).name === "AbortError") return; }
+        }
+        const a = document.createElement("a");
+        a.href = result!; a.download = "dress-room-look.png"; a.click();
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     };
 
     return (
@@ -84,10 +103,13 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                         </div>
                         {error && <p role="alert" className="flex gap-2 text-sm text-red-600"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
                         {result ? (
+                            <>
+                            <Button className="w-full !bg-[#25D366] !text-white" onClick={share}><Share2 className="w-4 h-4" />{t("preview.share")}</Button>
                             <div className="flex gap-3">
                                 <a href={result} download="dress-room-look.png" className={buttonClass("outline", "flex-1")}><Download className="w-4 h-4" />{t("preview.save")}</a>
                                 <Button className="flex-1" onClick={generate}>{t("preview.again")}</Button>
                             </div>
+                            </>
                         ) : (
                             <div className="flex gap-3">
                                 <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={loading}>{t("preview.changePhoto")}</Button>

@@ -24,30 +24,40 @@ MAX_ATTEMPTS = 2
 RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
+def _split_outfit(garment_prompt: str) -> list[str]:
+    return [p.strip() for p in garment_prompt.split(";") if p.strip()]
+
+
 def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: int = 0) -> str:
     """Instruction for a full-length, standing "model shot" of the user in the outfit.
 
     The first image is the user. Any further images are photos of the user's own
-    garments, in the same order as they are listed in `garment_prompt`.
+    garments, in the same order as the first pieces listed in `garment_prompt`
+    (pieces separated by ";"). Each garment image is sent right after a label
+    naming it, so the model can't mix them up.
     """
-    refs = (
-        f" The next {n_garments} image{'s are photos' if n_garments > 1 else ' is a photo'} of the exact "
-        "garment" + ("s" if n_garments > 1 else "") + " to dress them in: copy each garment's colour, "
-        "pattern, print, logo, fabric and cut faithfully."
-        if n_garments
-        else ""
+    pieces = _split_outfit(garment_prompt)
+    listed = "\n".join(
+        f"- {piece}" + (f" (exactly as in image {i + 2})" if i < n_garments else "")
+        for i, piece in enumerate(pieces)
     )
     who = f" About the person: {person}." if person else ""
     return (
-        "Fashion lookbook photo. The first image shows the person to dress." + refs + who + " "
-        f"Outfit: {garment_prompt}. "
-        "Create a full-length photo of this same person standing upright like a fashion model, "
-        "relaxed natural pose, facing the camera, whole body visible from the top of the head to the shoes, "
-        "never sitting, never cropped. Keep their face, hair, skin tone, age, body shape and "
-        "proportions exactly as in the photo, so it is clearly them. Every garment must fit the way "
-        "it would at their size: realistic drape, folds and length on their body, not idealised. "
-        "Plain light studio background, soft even lighting, sharp focus, photorealistic, "
-        "no text or watermark. Portrait 3:4 framing."
+        "Virtual try-on. Image 1 is the person to dress." + who + "\n"
+        f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
+        "Strict rules:\n"
+        "- Every piece that has a reference image must be copied from that image: the same colour, "
+        "shade, pattern, print, logo, stitching, buttons, fabric, sole and cut. Do not redesign, "
+        "restyle or 'improve' anything.\n"
+        "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
+        "the shoes, socks or clothes the person wears in image 1.\n"
+        "- Do not add any garment, layer, bag, belt, hat, jewellery or accessory that is not listed.\n"
+        "- Keep the person's face, hair, skin tone, age, body shape and proportions exactly as in image 1.\n"
+        "Photo: full-length, this same person standing upright like a fashion model, relaxed natural pose, "
+        "facing the camera, whole body visible from the top of the head to the shoes, never sitting, never "
+        "cropped. Each garment fits the way it would at their size, with realistic drape and length. "
+        "Plain light studio background, soft even lighting, sharp focus, photorealistic, no text or "
+        "watermark. Portrait 3:4 framing."
     )
 
 
@@ -141,12 +151,16 @@ def post_gemini(model: str, body: dict, what: str) -> dict:
     raise HTTPException(status_code=502, detail=f"Could not reach the {what}.")
 
 
-def _call_image_model(parts: list[dict], what: str, aspect_ratio: str | None = None) -> tuple[bytes, str]:
+def _call_image_model(
+    parts: list[dict], what: str, aspect_ratio: str | None = None, temperature: float | None = None
+) -> tuple[bytes, str]:
     """Send parts to the Gemini image model and return the first image it answers with."""
     model = os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
     config: dict = {"responseModalities": ["IMAGE"]}
     if aspect_ratio:
         config["imageConfig"] = {"aspectRatio": aspect_ratio}
+    if temperature is not None:
+        config["temperature"] = temperature
     body = {"contents": [{"parts": parts}], "generationConfig": config}
     payload = post_gemini(model, body, what)
     image = _extract_image(payload)
@@ -177,9 +191,17 @@ def generate_virtual_tryon(
     Returns the generated image bytes and their media type.
     """
     garment_images = garment_images or []
-    parts = [{"text": build_tryon_instruction(garment_prompt, person, len(garment_images))}, image_part(user_image_bytes)]
-    parts += [image_part(g) for g in garment_images]
-    return _call_image_model(parts, "try-on engine", aspect_ratio="3:4")
+    pieces = _split_outfit(garment_prompt)
+    parts = [
+        {"text": build_tryon_instruction(garment_prompt, person, len(garment_images))},
+        {"text": "Image 1: the person."},
+        image_part(user_image_bytes),
+    ]
+    for i, g in enumerate(garment_images):
+        label = pieces[i] if i < len(pieces) else "garment"
+        parts += [{"text": f"Image {i + 2}: the exact {label} to wear."}, image_part(g)]
+    # Lower temperature: copy the garments faithfully rather than invent.
+    return _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.4)
 
 
 def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:

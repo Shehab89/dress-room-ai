@@ -42,7 +42,8 @@ def test_sends_json_with_key_and_image():
     assert kwargs["headers"]["x-goog-api-key"] == "test-key"
     parts = kwargs["json"]["contents"][0]["parts"]
     assert "a navy blazer" in parts[0]["text"]
-    assert base64.b64decode(parts[1]["inline_data"]["data"]) == b"JPEG"
+    images = [base64.b64decode(p["inline_data"]["data"]) for p in parts if "inline_data" in p]
+    assert images == [b"JPEG"]
 
 
 def test_tryon_full_body_with_garment_photos_and_person():
@@ -53,8 +54,13 @@ def test_tryon_full_body_with_garment_photos_and_person():
     text = parts[0]["text"]
     assert "standing" in text and "head to the shoes" in text and "never sitting" in text
     assert "woman, about 30, 168 cm" in text
-    assert "next 2 images" in text
-    assert [base64.b64decode(p["inline_data"]["data"]) for p in parts[1:]] == [b"ME", b"G1", b"G2"]
+    assert "blue jeans (exactly as in image 2)" in text and "white T-shirt (exactly as in image 3)" in text
+    assert "Never swap them for other shoes" in text and "nothing else" in text
+    assert [base64.b64decode(p["inline_data"]["data"]) for p in parts if "inline_data" in p] == [b"ME", b"G1", b"G2"]
+    # Each garment image comes right after a label naming it.
+    labels = [parts[i - 1]["text"] for i, p in enumerate(parts) if "inline_data" in p]
+    assert labels == ["Image 1: the person.", "Image 2: the exact blue jeans to wear.", "Image 3: the exact white T-shirt to wear."]
+    assert body["generationConfig"]["temperature"] == 0.4
     assert body["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4"}
 
 
@@ -129,7 +135,8 @@ def test_clean_photo_sends_photo_and_keeps_colour_instruction():
     parts = post.call_args.kwargs["json"]["contents"][0]["parts"]
     assert "green T-shirt" in parts[0]["text"]
     assert "white background" in parts[0]["text"]
-    assert base64.b64decode(parts[1]["inline_data"]["data"]) == b"JPEG"
+    images = [base64.b64decode(p["inline_data"]["data"]) for p in parts if "inline_data" in p]
+    assert images == [b"JPEG"]
 
 
 def test_product_photo_is_text_only():

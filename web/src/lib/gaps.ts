@@ -3,6 +3,7 @@
 // clothing database (type + colour), not from a product list, and "Find in
 // stores" searches real shops.
 
+import { pickBrands, type BrandPick } from "./brand-pick";
 import { GARMENT_TYPES, type GarmentType } from "./clothing-db";
 import { completeLook, modestOk, occasionContext, outfitsUnlocked, similarOwned, sizeHint, suitsWeather, type StyleContext, type TempBand } from "./stylist";
 import type { Category, ColorId, Item, Profile } from "./wardrobe";
@@ -19,6 +20,19 @@ export interface GapIdea {
     pairs: Item[];
     /** The gap it fills for today's weather, e.g. "outer" when there's no warm coat. */
     fills?: Category;
+    /** Brands to buy it from, best first. */
+    brands: BrandPick[];
+}
+
+/**
+ * The user already has this, or something close enough: the same kind of piece in
+ * any colour, or a piece of the same category and colour that does the same job.
+ */
+function alreadyHas(cand: Item, items: Item[]): boolean {
+    return items.some((i) => i.category === cand.category && (
+        (i.type && i.type === cand.type)
+        || (i.color === cand.color && Math.abs(i.warmth - cand.warmth) <= 1 && Math.abs(i.formality - cand.formality) <= 1)
+    ));
 }
 
 const fitsWearer = (g: GarmentType, wear: Profile["wear"]) => g.for === "all" || wear === "all" || g.for === wear;
@@ -53,7 +67,7 @@ function weatherGaps(items: Item[], band: TempBand, modest: boolean): Set<Catego
  */
 export function gapIdeas(
     items: Item[],
-    profile: Pick<Profile, "wear" | "modest" | "headwear">,
+    profile: Pick<Profile, "wear" | "modest" | "headwear" | "budget">,
     band: TempBand,
     limit = 12,
 ): GapIdea[] {
@@ -73,9 +87,9 @@ export function gapIdeas(
             // "Denim jeans" reads oddly: jeans and denim jackets already say denim.
             if (color === "denim" && /jeans|denim/.test(g.id)) continue;
             const item = candidate(g, color);
-            if (!suitsWeather(item, band) || !modestOk(item, profile.modest) || similarOwned(item, items).length) continue;
+            if (!suitsWeather(item, band) || !modestOk(item, profile.modest) || similarOwned(item, items).length || alreadyHas(item, items)) continue;
             const n = outfitsUnlocked(item, forToday, profile.modest);
-            if (n > 0 || gaps.has(item.category)) all.push({ item, n, size: null, pairs: [], fills: gaps.has(item.category) ? item.category : undefined });
+            if (n > 0 || gaps.has(item.category)) all.push({ item, n, size: null, pairs: [], brands: [], fills: gaps.has(item.category) ? item.category : undefined });
         }
     }
 
@@ -111,9 +125,13 @@ export function gapIdeas(
         usedTypes.add(type!);
         perCat.set(category, (perCat.get(category) ?? 0) + 1);
         usedColors.set(color, (usedColors.get(color) ?? 0) + 1);
+        const brands = pickBrands(best.item, items, profile);
+        const withBrand = { ...best.item, brand: brands[0]?.brand.name };
         picked.push({
             ...best,
-            size: sizeHint(best.item, items),
+            item: withBrand,
+            brands,
+            size: sizeHint(withBrand, items),
             pairs: look ? look.items.filter((i) => i !== best!.item) : [],
         });
     }
