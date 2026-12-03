@@ -24,7 +24,7 @@ export interface Outfit {
 export interface StyleContext {
     band: TempBand;
     occasion: Occasion;
-    profile: Pick<Profile, "modest" | "hijab">;
+    profile: Pick<Profile, "modest" | "headwear">;
 }
 
 const isNeutral = (c: ColorId) => colorInfo(c).neutral;
@@ -39,7 +39,7 @@ export function modestOk(item: Item, modest: boolean): boolean {
 
 function warmthScore(item: Item, band: TempBand): number {
     const ideal = { cold: 3, cool: 2, mild: 2, hot: 1 }[band];
-    if (item.category === "shoes" || item.category === "hijab") return 0;
+    if (item.category === "shoes" || item.category === "headwear") return 0;
     return -Math.abs(item.warmth - ideal) * (band === "hot" || band === "cold" ? 2 : 1);
 }
 
@@ -95,7 +95,7 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
     const ok = items.filter((i) => modestOk(i, ctx.profile.modest));
     const by = (c: Category) => ok.filter((i) => i.category === c);
     const tops = by("top"), bottoms = by("bottom"), dresses = by("dress");
-    const outers = by("outer"), shoes = by("shoes"), hijabs = by("hijab");
+    const outers = by("outer"), shoes = by("shoes"), headwear = by("headwear");
 
     const bases: Item[][] = [...dresses.map((d) => [d])];
     for (const t of tops) for (const b of bottoms) bases.push([t, b]);
@@ -109,8 +109,8 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         }
         const sh = pickBest(shoes, chosen, ctx, seed);
         if (sh) chosen.push(sh);
-        if (ctx.profile.hijab) {
-            const h = pickBest(hijabs, chosen, ctx, seed);
+        if (ctx.profile.headwear === "always" || (ctx.profile.headwear === "cold" && ctx.band === "cold")) {
+            const h = pickBest(headwear, chosen, ctx, seed);
             if (h) chosen.push(h);
         }
 
@@ -129,7 +129,7 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         const accents = chosen.filter((i) => !isNeutral(i.color));
         reasons.push(accents.length === 0 ? "why.allNeutral" : "why.oneAccent");
         if (chosen.some((i) => i.wornDates.length === 0 || (daysSince(i.wornDates[0]) ?? 0) > 14)) reasons.push("why.fresh");
-        if (ctx.profile.modest) reasons.push("why.modest");
+        if (ctx.profile.modest) reasons.push("why.coverage");
 
         return { items: chosen, score, reasons };
     });
@@ -201,7 +201,7 @@ export function describe(item: Item): string {
         dress: item.longLength ? "long dress" : "dress",
         outer: item.warmth === 3 ? "warm coat" : "light jacket",
         shoes: "shoes",
-        hijab: "hijab headscarf",
+        headwear: "scarf or head covering",
     };
     return `${item.color} ${item.name ? `${item.name} (${names[item.category]})` : names[item.category]}`;
 }

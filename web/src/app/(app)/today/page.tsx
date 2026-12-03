@@ -7,7 +7,7 @@ import { Check, CloudRain, MapPin, MessageCircle, Shuffle, Sparkles, Shirt, Arro
 import { useStore } from "@/lib/store";
 import { getWeather, type Weather } from "@/lib/weather";
 import { missingBasics, outfitsUnlocked, suggestOutfits, tempBand, type TempBand, modestOk } from "@/lib/stylist";
-import { CATALOG, sampleWardrobe } from "@/lib/catalog";
+import { CATALOG, forWearer, sampleWardrobe } from "@/lib/catalog";
 import { OCCASIONS, type Occasion } from "@/lib/wardrobe";
 import { ItemVisual, GarmentArt } from "@/components/garment-art";
 import { Button, Card, Chip } from "@/components/ui-kit";
@@ -57,7 +57,7 @@ export default function TodayPage() {
     const pick = useMemo(() => {
         if (missing.length) return null;
         const scored = CATALOG
-            .filter((c) => c.price <= profile.budget && modestOk(c, profile.modest) && (c.category !== "hijab" || profile.hijab))
+            .filter((c) => c.price <= profile.budget && modestOk(c, profile.modest) && forWearer(c, profile.wear) && (c.category !== "headwear" || profile.headwear !== "never"))
             .filter((c) => !items.some((i) => i.category === c.category && i.color === c.color))
             .map((c) => ({ c, n: outfitsUnlocked(c, items, profile.modest) }))
             .filter((x) => x.n > 0)
@@ -118,7 +118,7 @@ export default function TodayPage() {
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("today.addClothes")}</Button>
-                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang))}>{t("today.trySample")}</Button>}
+                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang, profile.wear))}>{t("today.trySample")}</Button>}
                     </div>
                 </Card>
             )}

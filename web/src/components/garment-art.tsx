@@ -13,7 +13,7 @@ const PATHS: Record<Item["category"], (long: boolean) => string> = {
         : "M40 12 L60 12 L64 32 L58 36 L74 72 L26 72 L42 36 L36 32 Z",
     outer: () => "M34 10 L50 26 L66 10 L86 20 L94 80 L80 82 L74 44 L74 94 L52 94 L50 30 L48 94 L26 94 L26 44 L20 82 L6 80 L14 20 Z",
     shoes: () => "M12 52 L40 48 L52 60 L84 62 Q94 64 92 74 L90 78 L12 78 Z",
-    hijab: () => "M50 8 C30 8 22 24 22 42 C22 58 16 74 10 88 L90 88 C84 74 78 58 78 42 C78 24 70 8 50 8 Z M50 22 C40 22 36 32 36 42 C36 52 42 58 50 58 C58 58 64 52 64 42 C64 32 60 22 50 22 Z",
+    headwear: () => "M24 30 C24 14 36 8 50 8 C64 8 76 14 76 30 L76 40 L24 40 Z M18 40 L82 40 L82 50 L66 50 L70 92 L52 92 L50 50 L18 50 Z"
 };
 
 export function GarmentArt({ item, className = "" }: { item: Pick<Item, "category" | "color" | "longSleeves" | "longLength">; className?: string }) {

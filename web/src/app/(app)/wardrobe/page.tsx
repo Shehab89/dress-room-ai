@@ -24,7 +24,7 @@ export default function WardrobePage() {
         }
     }, []);
 
-    const cats = CATEGORIES.filter((c) => c !== "hijab" || profile.hijab || items.some((i) => i.category === "hijab"));
+    const cats = CATEGORIES.filter((c) => items.some((i) => i.category === c));
     const shown = filter === "all" ? items : items.filter((i) => i.category === filter);
 
     return (
@@ -54,7 +54,7 @@ export default function WardrobePage() {
                     <p className="text-[#636E72] max-w-md mx-auto">{t("wardrobe.emptyBody")}</p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("wardrobe.addFirst")}</Button>
-                        <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang))}>{t("today.trySample")}</Button>
+                        <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang, profile.wear))}>{t("today.trySample")}</Button>
                     </div>
                 </Card>
             ) : (

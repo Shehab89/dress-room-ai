@@ -4,25 +4,39 @@ import { useState } from "react";
 import { Loader2, MapPin, Search } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { findCity, type Place } from "@/lib/weather";
-import type { StyleVibe } from "@/lib/wardrobe";
+import type { HeadwearPref, StyleVibe, Wear } from "@/lib/wardrobe";
 import { Chip, Toggle } from "./ui-kit";
 
-const VIBES: StyleVibe[] = ["minimal", "classic", "street", "elegant"];
+const VIBES: StyleVibe[] = ["minimal", "classic", "street", "elegant", "sporty"];
+const WEAR: Wear[] = ["women", "men", "all"];
+const HEADWEAR: HeadwearPref[] = ["cold", "always", "never"];
 
 export function StylePrefs() {
     const { t, profile, updateProfile } = useStore();
     const toggleVibe = (v: StyleVibe) =>
         updateProfile({ vibes: profile.vibes.includes(v) ? profile.vibes.filter((x) => x !== v) : [...profile.vibes, v] });
     return (
-        <div className="space-y-3">
-            <Toggle checked={profile.modest} onChange={(modest) => updateProfile({ modest })} label={t("prefs.modest")} hint={t("prefs.modestHint")} />
-            <Toggle checked={profile.hijab} onChange={(hijab) => updateProfile({ hijab })} label={t("prefs.hijab")} hint={t("prefs.hijabHint")} />
-            <fieldset className="pt-2">
+        <div className="space-y-5">
+            <fieldset>
+                <legend className="text-sm font-semibold text-[#636E72] mb-2">{t("prefs.wear")}</legend>
+                <div className="flex flex-wrap gap-2">
+                    {WEAR.map((w) => <Chip key={w} selected={profile.wear === w} onClick={() => updateProfile({ wear: w })}>{t(`wear.${w}`)}</Chip>)}
+                </div>
+            </fieldset>
+            <fieldset>
                 <legend className="text-sm font-semibold text-[#636E72] mb-2">{t("prefs.vibes")}</legend>
                 <div className="flex flex-wrap gap-2">
                     {VIBES.map((v) => <Chip key={v} selected={profile.vibes.includes(v)} onClick={() => toggleVibe(v)}>{t(`vibe.${v}`)}</Chip>)}
                 </div>
             </fieldset>
+            <fieldset>
+                <legend className="text-sm font-semibold text-[#636E72] mb-2">{t("prefs.headwear")}</legend>
+                <div className="flex flex-wrap gap-2">
+                    {HEADWEAR.map((h) => <Chip key={h} selected={profile.headwear === h} onClick={() => updateProfile({ headwear: h })}>{t(`headwear.${h}`)}</Chip>)}
+                </div>
+                <p className="text-sm text-[#636E72] mt-2">{t("prefs.headwearHint")}</p>
+            </fieldset>
+            <Toggle checked={profile.modest} onChange={(modest) => updateProfile({ modest })} label={t("prefs.modest")} hint={t("prefs.modestHint")} />
         </div>
     );
 }

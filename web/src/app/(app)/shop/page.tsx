@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ExternalLink, Ruler, Sparkles, Tag } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { CATALOG, findInStoresUrl, sellUrl } from "@/lib/catalog";
+import { CATALOG, findInStoresUrl, forWearer, sellUrl } from "@/lib/catalog";
 import { compatible, modestOk, outfitsUnlocked, similarOwned, sizeHint, unworn } from "@/lib/stylist";
 import { CATEGORIES, type Category } from "@/lib/wardrobe";
 import { GarmentArt, ItemVisual } from "@/components/garment-art";
@@ -15,7 +15,7 @@ export default function ShopPage() {
     const [showOver, setShowOver] = useState(false);
 
     const ranked = useMemo(() => CATALOG
-        .filter((c) => modestOk(c, profile.modest) && (c.category !== "hijab" || profile.hijab))
+        .filter((c) => modestOk(c, profile.modest) && forWearer(c, profile.wear) && (c.category !== "headwear" || profile.headwear !== "never"))
         .map((c) => {
             const n = outfitsUnlocked(c, items, profile.modest);
             return {
@@ -47,7 +47,7 @@ export default function ShopPage() {
 
             <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
                 <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("wardrobe.all")}</Chip>
-                {CATEGORIES.filter((c) => c !== "hijab" || profile.hijab).map((c) => <Chip key={c} selected={filter === c} onClick={() => setFilter(c)}>{t(`cat.${c}`)}</Chip>)}
+                {CATEGORIES.filter((c) => c !== "headwear" || profile.headwear !== "never").filter((c) => c !== "dress" || profile.wear !== "men").map((c) => <Chip key={c} selected={filter === c} onClick={() => setFilter(c)}>{t(`cat.${c}`)}</Chip>)}
             </div>
 
             <ul className="grid sm:grid-cols-2 gap-4">

@@ -27,7 +27,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
-    const { t, profile } = useStore();
+    const { t } = useStore();
     const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
     const level = (key: "warmth" | "formality") => (
         <div className="grid grid-cols-3 gap-2">
@@ -43,7 +43,7 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
         <div className="space-y-5">
             <Field label={t("item.category")}>
                 <div className="flex flex-wrap gap-2">
-                    {CATEGORIES.filter((c) => c !== "hijab" || profile.hijab || draft.category === "hijab").map((c) => (
+                    {CATEGORIES.map((c) => (
                         <Chip key={c} selected={draft.category === c} onClick={() => set({ category: c, ...defaultsFor(c), id: draft.id })}>{t(`cat.${c}`)}</Chip>
                     ))}
                 </div>
@@ -60,7 +60,7 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
                 <p className="text-sm text-[#636E72]">{t(`color.${draft.color}`)}</p>
             </Field>
 
-            {draft.category && draft.category !== "shoes" && draft.category !== "hijab" && (
+            {draft.category && draft.category !== "shoes" && (
                 <Field label={t("item.warmth")}>{level("warmth")}</Field>
             )}
             {draft.category && <Field label={t("item.formality")}>{level("formality")}</Field>}

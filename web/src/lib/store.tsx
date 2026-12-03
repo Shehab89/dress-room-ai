@@ -56,8 +56,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const browserAr = typeof navigator !== "undefined" && navigator.language.startsWith("ar");
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from device storage
         setLangState(storedLang ?? (browserAr ? "ar" : "en"));
-        setProfile({ ...DEFAULT_PROFILE, ...read<Partial<Profile>>(KEYS.profile, {}) });
-        setItems(read<Item[]>(KEYS.items, []));
+        // Older saves used a "hijab" category and on/off flag; map them to the general headwear options.
+        const stored = read<Partial<Profile> & { hijab?: boolean }>(KEYS.profile, {});
+        const { hijab, ...rest } = stored;
+        setProfile({ ...DEFAULT_PROFILE, ...(hijab ? { headwear: "always" as const } : {}), ...rest });
+        setItems(read<Item[]>(KEYS.items, []).map((i) => ((i.category as string) === "hijab" ? { ...i, category: "headwear" as const } : i)));
         setReady(true);
     }, []);
 

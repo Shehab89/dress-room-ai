@@ -35,7 +35,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         abortRef.current = ctrl;
         setLoading(true); setError(null); setResult(null);
         try {
-            const prompt = items.map(describe).join("; ") + (profile.modest ? "; modest coverage" : "");
+            const prompt = items.map(describe).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
             const blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal);
             setResult(URL.createObjectURL(blob));
         } catch (e) {

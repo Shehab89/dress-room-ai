@@ -1,7 +1,7 @@
 // Core types and reference data for the wardrobe stylist.
 
-export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "hijab";
-export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "hijab"];
+export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "headwear";
+export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "headwear"];
 
 /** 1 = light / casual, 2 = medium / smart, 3 = warm / dressy */
 export type Level = 1 | 2 | 3;
@@ -55,12 +55,19 @@ export interface Item {
     addedAt: string;
 }
 
-export type StyleVibe = "minimal" | "classic" | "street" | "elegant";
+export type Wear = "women" | "men" | "all";
+export type HeadwearPref = "cold" | "always" | "never";
+
+export type StyleVibe = "minimal" | "classic" | "street" | "elegant" | "sporty";
 
 export interface Profile {
     name: string;
+    /** Whose clothes to suggest in the shop and sample wardrobe. */
+    wear: Wear;
+    /** Only long sleeves and full-length pieces. */
     modest: boolean;
-    hijab: boolean;
+    /** When to add a scarf, hat, cap or head covering. */
+    headwear: HeadwearPref;
     vibes: StyleVibe[];
     city: { name: string; lat: number; lon: number } | null;
     budget: number; // max euros per item
@@ -70,8 +77,9 @@ export interface Profile {
 
 export const DEFAULT_PROFILE: Profile = {
     name: "",
+    wear: "all",
     modest: false,
-    hijab: false,
+    headwear: "cold",
     vibes: [],
     city: null,
     budget: 60,
@@ -128,7 +136,7 @@ export function defaultsFor(category: Category): Pick<Item, "warmth" | "formalit
         case "dress": return { warmth: 2, formality: 2, longSleeves: true, longLength: true };
         case "bottom": return { warmth: 2, formality: 1, longSleeves: false, longLength: true };
         case "shoes": return { warmth: 2, formality: 1, longSleeves: false, longLength: false };
-        case "hijab": return { warmth: 1, formality: 2, longSleeves: false, longLength: false };
+        case "headwear": return { warmth: 2, formality: 2, longSleeves: false, longLength: false };
         default: return { warmth: 2, formality: 1, longSleeves: true, longLength: false };
     }
 }

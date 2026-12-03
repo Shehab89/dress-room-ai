@@ -19,7 +19,7 @@ export default function StartPage() {
 
     const finish = (withSample: boolean) => {
         updateProfile({ onboarded: true });
-        if (withSample && items.length === 0) addItems(sampleWardrobe(lang));
+        if (withSample && items.length === 0) addItems(sampleWardrobe(lang, profile.wear));
         router.push(withSample ? "/today" : "/wardrobe?add=1");
     };
 
