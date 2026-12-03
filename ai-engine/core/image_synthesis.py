@@ -65,6 +65,11 @@ def build_product_photo_prompt(description: str) -> str:
     )
 
 
+def _needs_billing(body: str) -> bool:
+    """True when Google refuses because this model has no free-tier quota at all."""
+    return "FreeTier" in body and "limit: 0" in body
+
+
 def post_gemini(model: str, body: dict, what: str) -> dict:
     """POST a generateContent request with retries and return the JSON payload.
 
@@ -91,6 +96,12 @@ def post_gemini(model: str, body: dict, what: str) -> dict:
             continue
 
         if response.status_code == 429:
+            if _needs_billing(response.text):
+                logger.warning("Gemini quota is 0 on the free tier for %s", model)
+                raise HTTPException(
+                    status_code=402,
+                    detail=f"The {what} needs billing turned on for the Google AI account.",
+                )
             raise HTTPException(status_code=429, detail=f"The {what} is busy. Please try again in a minute.")
         if not response.ok:
             logger.error("Gemini error %d: %s", response.status_code, response.text[:500])

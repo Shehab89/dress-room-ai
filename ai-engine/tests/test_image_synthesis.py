@@ -86,6 +86,15 @@ def test_rate_limit_is_429():
     assert exc.value.status_code == 429
 
 
+def test_no_free_quota_is_402():
+    body = {"error": {"message": "Quota exceeded for metric: GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit: 0"}}
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(429, body)):
+        with pytest.raises(HTTPException) as exc:
+            generate_virtual_tryon(b"JPEG", "x")
+    assert exc.value.status_code == 402
+    assert "billing" in exc.value.detail
+
+
 def test_timeout_twice_is_504():
     with patch.object(image_synthesis.requests, "post", side_effect=requests.Timeout()):
         with pytest.raises(HTTPException) as exc:

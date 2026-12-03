@@ -42,6 +42,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
             if ((e as Error).name === "AbortError") return;
             // Engine messages are English; only show them when there's no translated equivalent.
             if (e instanceof AiEngineError && e.status === 503) setError(t("preview.notConfigured"));
+            else if (e instanceof AiEngineError && e.status === 402) setError(t("preview.needsBilling"));
             else if (e instanceof AiEngineError && lang === "en") setError(e.message);
             else setError(t("preview.error"));
         } finally {

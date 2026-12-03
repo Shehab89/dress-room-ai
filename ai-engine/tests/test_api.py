@@ -95,10 +95,38 @@ def test_clean_photo_returns_image_and_passes_description():
     assert clean.call_args.args[1] == "green T-shirt"
 
 
-def test_clean_photo_not_configured_is_503(monkeypatch):
+def test_clean_photo_without_ai_uses_cutout(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    r = client.post("/api/photos/clean", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
-    assert r.status_code == 503
+    with patch("routes.photos.tidy_photo", return_value=b"CUT") as tidy:
+        r = client.post("/api/photos/clean", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 200
+    assert r.content == b"CUT"
+    assert r.headers["x-photo-method"] == "cutout"
+    tidy.assert_called_once()
+
+
+def test_clean_photo_falls_back_when_billing_needed():
+    from fastapi import HTTPException
+    err = HTTPException(status_code=402, detail="needs billing")
+    with patch("routes.photos.clean_product_photo", side_effect=err), patch("routes.photos.tidy_photo", return_value=b"CUT"):
+        r = client.post("/api/photos/clean", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 200
+    assert r.headers["x-photo-method"] == "cutout"
+
+
+def test_clean_photo_cutout_finds_nothing_is_422(monkeypatch):
+    from core.cutout import CutoutError
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with patch("routes.photos.tidy_photo", side_effect=CutoutError("none")):
+        r = client.post("/api/photos/clean", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 422
+
+
+def test_clean_photo_ai_safety_block_is_not_hidden():
+    from fastapi import HTTPException
+    with patch("routes.photos.clean_product_photo", side_effect=HTTPException(status_code=422, detail="x")):
+        r = client.post("/api/photos/clean", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 422
 
 
 def test_clean_photo_rejects_non_image():
