@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.dressroom.app",
+    "sha256_cert_fingerprints": ["0F:36:B8:C5:29:54:BD:C7:97:89:35:5C:CB:A8:F7:40:5B:0E:CD:80:A7:0D:F3:FE:89:63:16:47:47:E8:95:97"]
+  }
+}]
