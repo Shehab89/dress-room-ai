@@ -22,7 +22,7 @@ function greetingKey() {
 }
 
 export default function TodayPage() {
-    const { t, profile, items, addItems, markWorn } = useStore();
+    const { t, lang, profile, items, addItems, markWorn } = useStore();
     const [weather, setWeather] = useState<Weather | null>(null);
     const [weatherFailed, setWeatherFailed] = useState(false);
     const [band, setBand] = useState<TempBand>("cool");
@@ -118,7 +118,7 @@ export default function TodayPage() {
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("today.addClothes")}</Button>
-                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe())}>{t("today.trySample")}</Button>}
+                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang))}>{t("today.trySample")}</Button>}
                     </div>
                 </Card>
             )}

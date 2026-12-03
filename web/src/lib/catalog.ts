@@ -36,11 +36,17 @@ export const sellUrl = (q: string) => `https://www.vinted.nl/catalog?search_text
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 
 /** A small starter wardrobe so people can see the stylist work before adding their own clothes. */
-export function sampleWardrobe(): Item[] {
+const AR_NAMES: Record<string, string> = {
+    d1: "قميص أبيض", d2: "كنزة رمادية", d3: "بلوزة كحلية", d4: "تيشيرت أخضر", d5: "بنطلون أسود", d6: "جينز أزرق",
+    d7: "بنطلون بيج واسع", d8: "فستان كحلي طويل", d9: "معطف صوف أسود", d10: "جاكيت جينز", d11: "حذاء رياضي أبيض",
+    d12: "بوت أسود قصير", d13: "حجاب جيرسيه رمادي", d14: "حجاب شيفون بيج",
+};
+
+export function sampleWardrobe(lang: "en" | "ar" = "en"): Item[] {
     const s = (p: Partial<Item> & Pick<Item, "id" | "category" | "color">): Item => ({
         warmth: 2, formality: 1, longSleeves: true, longLength: true, wornDates: [], addedAt: daysAgo(120), ...p,
     });
-    return [
+    const items = [
         s({ id: "d1", category: "top", color: "white", formality: 2, name: "White shirt", brand: "Zara", size: "M", wornDates: [daysAgo(3)] }),
         s({ id: "d2", category: "top", color: "grey", warmth: 3, name: "Grey jumper", brand: "Uniqlo", size: "M", wornDates: [daysAgo(9)] }),
         s({ id: "d3", category: "top", color: "navy", formality: 2, name: "Navy blouse", brand: "Mango", size: "S" }),
@@ -56,4 +62,5 @@ export function sampleWardrobe(): Item[] {
         s({ id: "d13", category: "hijab", color: "grey", warmth: 1, formality: 2, longSleeves: false, longLength: false, name: "Grey jersey hijab" }),
         s({ id: "d14", category: "hijab", color: "beige", warmth: 1, formality: 2, longSleeves: false, longLength: false, name: "Beige chiffon hijab" }),
     ];
+    return lang === "ar" ? items.map((i) => ({ ...i, name: AR_NAMES[i.id] ?? i.name })) : items;
 }

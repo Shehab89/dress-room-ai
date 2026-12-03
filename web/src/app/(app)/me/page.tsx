@@ -85,7 +85,7 @@ export default function MePage() {
                 <h2 className="text-lg font-bold">{t("me.data")}</h2>
                 <p className="text-sm text-[#636E72]">{t("me.dataBody")} <Link href="/privacy" className="underline font-semibold">{t("footer.privacy")}</Link></p>
                 <div className="flex flex-wrap gap-3">
-                    {items.length === 0 && <Button variant="outline" onClick={() => addItems(sampleWardrobe())}>{t("today.trySample")}</Button>}
+                    {items.length === 0 && <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang))}>{t("today.trySample")}</Button>}
                     <Button variant="outline" className={confirm ? "!border-red-500 !text-red-600" : ""} onClick={() => {
                         if (!confirm) { setConfirm(true); return; }
                         resetAll(); setConfirm(false);
