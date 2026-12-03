@@ -1,0 +1,93 @@
+import base64
+from unittest.mock import MagicMock, patch
+
+import pytest
+import requests
+from fastapi import HTTPException
+
+from core import image_synthesis
+from core.image_synthesis import generate_virtual_tryon
+
+
+def fake_response(status=200, json_body=None):
+    r = MagicMock()
+    r.status_code = status
+    r.ok = 200 <= status < 300
+    r.json.return_value = json_body or {}
+    r.text = str(json_body)
+    return r
+
+
+@pytest.fixture(autouse=True)
+def api_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.delenv("GEMINI_IMAGE_MODEL", raising=False)
+
+
+def image_payload(data=b"IMG", key="inlineData"):
+    mime_key = "mimeType" if key == "inlineData" else "mime_type"
+    return {"candidates": [{"content": {"parts": [
+        {"text": "here you go"},
+        {key: {mime_key: "image/png", "data": base64.b64encode(data).decode()}},
+    ]}}]}
+
+
+def test_sends_json_with_key_and_image():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
+        assert generate_virtual_tryon(b"JPEG", "a navy blazer") == (b"IMG", "image/png")
+
+    url = post.call_args.args[0]
+    kwargs = post.call_args.kwargs
+    assert url.endswith("/models/gemini-3.1-flash-image:generateContent")
+    assert kwargs["headers"]["x-goog-api-key"] == "test-key"
+    parts = kwargs["json"]["contents"][0]["parts"]
+    assert "a navy blazer" in parts[0]["text"]
+    assert base64.b64decode(parts[1]["inline_data"]["data"]) == b"JPEG"
+
+
+def test_accepts_snake_case_response():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload(key="inline_data"))):
+        assert generate_virtual_tryon(b"JPEG", "x")[0] == b"IMG"
+
+
+def test_model_is_configurable(monkeypatch):
+    monkeypatch.setenv("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1")
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
+        generate_virtual_tryon(b"JPEG", "x")
+    assert "gemini-nano-banana-2.1:generateContent" in post.call_args.args[0]
+
+
+def test_missing_key_is_503(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY")
+    with pytest.raises(HTTPException) as exc:
+        generate_virtual_tryon(b"JPEG", "x")
+    assert exc.value.status_code == 503
+
+
+def test_no_image_in_response_is_422():
+    blocked = {"candidates": [{"finishReason": "IMAGE_SAFETY", "content": {"parts": []}}]}
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=blocked)):
+        with pytest.raises(HTTPException) as exc:
+            generate_virtual_tryon(b"JPEG", "x")
+    assert exc.value.status_code == 422
+
+
+def test_retries_once_then_succeeds():
+    responses = [fake_response(503), fake_response(json_body=image_payload())]
+    with patch.object(image_synthesis.requests, "post", side_effect=responses) as post:
+        assert generate_virtual_tryon(b"JPEG", "x")[0] == b"IMG"
+    assert post.call_count == 2
+
+
+def test_rate_limit_is_429():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(429)):
+        with pytest.raises(HTTPException) as exc:
+            generate_virtual_tryon(b"JPEG", "x")
+    assert exc.value.status_code == 429
+
+
+def test_timeout_twice_is_504():
+    with patch.object(image_synthesis.requests, "post", side_effect=requests.Timeout()):
+        with pytest.raises(HTTPException) as exc:
+            generate_virtual_tryon(b"JPEG", "x")
+    assert exc.value.status_code == 504

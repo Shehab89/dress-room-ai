@@ -74,7 +74,7 @@ def test_tryon_returns_engine_media_type():
 
 
 def test_tryon_not_configured_is_503(monkeypatch):
-    monkeypatch.delenv("NANO_BANANA_API_URL", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     r = client.post(
         "/api/tryon/generate",
         files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},

@@ -10,7 +10,7 @@ Requires Python 3.11 (the pinned MediaPipe has no wheels for 3.12+).
 cd ai-engine
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env   # fill in NANO_BANANA_API_URL
+cp .env.example .env   # fill in GEMINI_API_KEY
 uvicorn main:app --reload --port 8000
 ```
 

@@ -65,22 +65,20 @@ def extract_body_metrics(image: Image.Image) -> dict:
         return {"error": "Could not read your posture. Please stand upright facing the camera."}
 
     mask = results.segmentation_mask
-    if mask is not None:
-        # The silhouette's shoulder line sits a little below the shoulder joints,
-        # and the widest part of the hips a little below the hip joints.
-        shoulder_w = silhouette_width(mask, int(shoulder_y + 0.08 * torso), center_x)
-        hip_w = max(
-            silhouette_width(mask, int(hip_y + f * torso), center_x) for f in (0.0, 0.1, 0.2)
-        )
-        waist_rows = range(int(shoulder_y + 0.45 * torso), int(shoulder_y + 0.85 * torso) + 1)
-        waist_widths = [silhouette_width(mask, r, center_x) for r in waist_rows]
-        waist_w = min((w for w in waist_widths if w > 0), default=0)
-        method = "silhouette"
-    else:
-        shoulder_w = float(np.hypot(ls[0] - rs[0], ls[1] - rs[1]))
-        hip_w = float(np.hypot(lh[0] - rh[0], lh[1] - rh[1]))
-        waist_w = 0
-        method = "landmarks"
+    if mask is None:
+        # Landmark distances alone are biased (hip landmarks are joints), so
+        # don't guess a shape without the silhouette.
+        return {"error": "Could not separate you from the background. Try a plain background and better lighting."}
+
+    # The silhouette's shoulder line sits a little below the shoulder joints,
+    # and the widest part of the hips a little below the hip joints.
+    shoulder_w = silhouette_width(mask, int(shoulder_y + 0.08 * torso), center_x)
+    hip_w = max(
+        silhouette_width(mask, int(hip_y + f * torso), center_x) for f in (0.0, 0.1, 0.2)
+    )
+    waist_rows = range(int(shoulder_y + 0.45 * torso), int(shoulder_y + 0.85 * torso) + 1)
+    waist_widths = [silhouette_width(mask, r, center_x) for r in waist_rows]
+    waist_w = min((w for w in waist_widths if w > 0), default=0)
 
     if shoulder_w <= 0 or hip_w <= 0:
         return {"error": "Could not separate you from the background. Try a plain background and arms slightly away from your body."}
@@ -93,5 +91,4 @@ def extract_body_metrics(image: Image.Image) -> dict:
         "shoulder_to_hip_ratio": round(shoulder_w / hip_w, 4),
         "waist_to_hip_ratio": round(waist / hip_w, 4) if waist else None,
         "estimated_body_shape": classify_body_shape(shoulder_w, waist, hip_w),
-        "method": method,
     }

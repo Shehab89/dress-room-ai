@@ -41,5 +41,5 @@ async def root():
     return {
         "status": "online",
         "message": "Dress Room AI Engine is running",
-        "tryon_configured": bool(os.getenv("NANO_BANANA_API_URL")),
+        "tryon_configured": bool(os.getenv("GEMINI_API_KEY")),
     }
