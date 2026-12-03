@@ -4,6 +4,7 @@ import {
     colorInfo, daysSince, OCCASION_FORMALITY,
     type Category, type ColorId, type Item, type Level, type Occasion, type Profile,
 } from "./wardrobe";
+import { garmentType, material, pattern } from "./clothing-db";
 
 export type TempBand = "cold" | "cool" | "mild" | "hot";
 
@@ -41,6 +42,8 @@ export interface StyleContext {
 export const occasionContext = (occasion: Occasion) => ({ formality: OCCASION_FORMALITY[occasion], purposeKey: `why.occasion.${occasion}` });
 
 const isNeutral = (c: ColorId) => colorInfo(c).neutral;
+/** Stripes, florals, prints…: these count as a statement, like a bright colour. */
+const isBusy = (i: Item) => !!pattern(i.pattern)?.busy;
 
 /** Whether an item is allowed under the user's coverage preference. */
 export function modestOk(item: Item, modest: boolean): boolean {
@@ -80,6 +83,7 @@ export function colorHarmony(colors: ColorId[]): number {
 /** Basic compatibility check used when counting possible outfits. */
 export function compatible(a: Item, b: Item): boolean {
     if (Math.abs(a.formality - b.formality) > 1) return false;
+    if (isBusy(a) && isBusy(b)) return false;
     return colorHarmony([a.color, b.color]) > 0;
 }
 
@@ -151,6 +155,10 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         score += outfitColorScore(chosen.map((i) => i.color), ctx.mood);
         if (base.length === 2 && Math.abs(base[0].formality - base[1].formality) > 1) score -= 2;
         if (needsOuter && !chosen.some((i) => i.category === "outer")) score -= 2;
+        const busy = chosen.filter(isBusy).length;
+        if (busy > 1) score -= 2.5;
+        if (busy && ctx.mood === "lowkey") score -= 1;
+        if (busy === 1 && ctx.mood === "standout") score += 1;
         score += jitter(seed, base.map((b) => b.id).join()) * 1.2;
 
         const reasons: string[] = [];
@@ -222,7 +230,8 @@ export function outfitsUnlocked(candidate: Item, items: Item[], modest: boolean)
 
 /** Items the user already owns that are basically the same thing. */
 export function similarOwned(candidate: Item, items: Item[]): Item[] {
-    return items.filter((i) => i.category === candidate.category && i.color === candidate.color);
+    return items.filter((i) => i.category === candidate.category && i.color === candidate.color
+        && (!i.type || !candidate.type || i.type === candidate.type));
 }
 
 /** The user's usual size for a brand, or for the category across brands. */
@@ -255,5 +264,9 @@ export function describe(item: Item): string {
         shoes: "shoes",
         headwear: "scarf or head covering",
     };
-    return `${item.color} ${item.name ? `${item.name} (${names[item.category]})` : names[item.category]}`;
+    const kind = garmentType(item.type)?.en.toLowerCase() ?? names[item.category];
+    const extras = [pattern(item.pattern)?.en.toLowerCase(), material(item.material)?.en.toLowerCase()].filter(Boolean).join(" ");
+    const color = item.color === "multi" ? "multicoloured" : item.color === "lightblue" ? "light blue" : item.color;
+    const what = `${color}${extras ? ` ${extras}` : ""} ${kind}`;
+    return item.name ? `${what} ("${item.name}")` : what;
 }

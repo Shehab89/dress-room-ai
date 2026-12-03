@@ -1,0 +1,365 @@
+{
+ "_note": "Common European size systems. Conversions are the usual chart values; brands differ, so per-brand sizes learned from the user's own clothes win.",
+ "systems": {
+  "letter": {
+   "en": "Letter size",
+   "ar": "مقاس بالحروف",
+   "values": [
+    "XXS",
+    "XS",
+    "S",
+    "M",
+    "L",
+    "XL",
+    "XXL",
+    "3XL",
+    "4XL"
+   ]
+  },
+  "eu_women": {
+   "en": "EU size (women)",
+   "ar": "المقاس الأوروبي (نساء)",
+   "values": [
+    "32",
+    "34",
+    "36",
+    "38",
+    "40",
+    "42",
+    "44",
+    "46",
+    "48",
+    "50",
+    "52",
+    "54"
+   ]
+  },
+  "eu_men": {
+   "en": "EU size (men)",
+   "ar": "المقاس الأوروبي (رجال)",
+   "values": [
+    "42",
+    "44",
+    "46",
+    "48",
+    "50",
+    "52",
+    "54",
+    "56",
+    "58",
+    "60",
+    "62"
+   ]
+  },
+  "jeans": {
+   "en": "Waist (W)",
+   "ar": "مقاس الخصر (W)",
+   "values": [
+    "W24",
+    "W25",
+    "W26",
+    "W27",
+    "W28",
+    "W29",
+    "W30",
+    "W31",
+    "W32",
+    "W33",
+    "W34",
+    "W36",
+    "W38",
+    "W40",
+    "W42"
+   ]
+  },
+  "shoes": {
+   "en": "EU shoe size",
+   "ar": "مقاس الحذاء الأوروبي",
+   "values": [
+    "35",
+    "35.5",
+    "36",
+    "36.5",
+    "37",
+    "37.5",
+    "38",
+    "38.5",
+    "39",
+    "39.5",
+    "40",
+    "40.5",
+    "41",
+    "41.5",
+    "42",
+    "42.5",
+    "43",
+    "43.5",
+    "44",
+    "44.5",
+    "45",
+    "46",
+    "47",
+    "48"
+   ]
+  },
+  "one": {
+   "en": "One size",
+   "ar": "مقاس واحد",
+   "values": [
+    "One size"
+   ]
+  }
+ },
+ "conversions": {
+  "women_clothing": [
+   {
+    "eu": "32",
+    "uk": "4",
+    "us": "0",
+    "letter": "XXS"
+   },
+   {
+    "eu": "34",
+    "uk": "6",
+    "us": "2",
+    "letter": "XS"
+   },
+   {
+    "eu": "36",
+    "uk": "8",
+    "us": "4",
+    "letter": "S"
+   },
+   {
+    "eu": "38",
+    "uk": "10",
+    "us": "6",
+    "letter": "M"
+   },
+   {
+    "eu": "40",
+    "uk": "12",
+    "us": "8",
+    "letter": "L"
+   },
+   {
+    "eu": "42",
+    "uk": "14",
+    "us": "10",
+    "letter": "XL"
+   },
+   {
+    "eu": "44",
+    "uk": "16",
+    "us": "12",
+    "letter": "XXL"
+   },
+   {
+    "eu": "46",
+    "uk": "18",
+    "us": "14",
+    "letter": "3XL"
+   },
+   {
+    "eu": "48",
+    "uk": "20",
+    "us": "16",
+    "letter": "3XL"
+   },
+   {
+    "eu": "50",
+    "uk": "22",
+    "us": "18",
+    "letter": "4XL"
+   },
+   {
+    "eu": "52",
+    "uk": "24",
+    "us": "20",
+    "letter": "4XL"
+   }
+  ],
+  "men_clothing": [
+   {
+    "eu": "44",
+    "chestCm": "88",
+    "letter": "XS"
+   },
+   {
+    "eu": "46",
+    "chestCm": "92",
+    "letter": "S"
+   },
+   {
+    "eu": "48",
+    "chestCm": "96",
+    "letter": "M"
+   },
+   {
+    "eu": "50",
+    "chestCm": "100",
+    "letter": "L"
+   },
+   {
+    "eu": "52",
+    "chestCm": "104",
+    "letter": "XL"
+   },
+   {
+    "eu": "54",
+    "chestCm": "108",
+    "letter": "XXL"
+   },
+   {
+    "eu": "56",
+    "chestCm": "112",
+    "letter": "3XL"
+   },
+   {
+    "eu": "58",
+    "chestCm": "116",
+    "letter": "4XL"
+   }
+  ],
+  "jeans_waist": [
+   {
+    "w": "W24",
+    "eu_women": "32",
+    "letter": "XXS"
+   },
+   {
+    "w": "W25",
+    "eu_women": "34",
+    "letter": "XS"
+   },
+   {
+    "w": "W26",
+    "eu_women": "34",
+    "letter": "XS"
+   },
+   {
+    "w": "W27",
+    "eu_women": "36",
+    "letter": "S"
+   },
+   {
+    "w": "W28",
+    "eu_women": "38",
+    "letter": "S"
+   },
+   {
+    "w": "W29",
+    "eu_women": "38",
+    "letter": "M"
+   },
+   {
+    "w": "W30",
+    "eu_women": "40",
+    "letter": "M"
+   },
+   {
+    "w": "W31",
+    "eu_women": "40",
+    "letter": "M"
+   },
+   {
+    "w": "W32",
+    "eu_women": "42",
+    "letter": "L"
+   },
+   {
+    "w": "W33",
+    "eu_women": "42",
+    "letter": "L"
+   },
+   {
+    "w": "W34",
+    "eu_women": "44",
+    "letter": "XL"
+   },
+   {
+    "w": "W36",
+    "eu_women": "46",
+    "letter": "XL"
+   },
+   {
+    "w": "W38",
+    "eu_women": "48",
+    "letter": "XXL"
+   },
+   {
+    "w": "W40",
+    "eu_women": "50",
+    "letter": "3XL"
+   }
+  ],
+  "shoes": [
+   {
+    "eu": "36",
+    "uk": "3.5",
+    "us_women": "6",
+    "us_men": "4.5"
+   },
+   {
+    "eu": "37",
+    "uk": "4",
+    "us_women": "6.5",
+    "us_men": "5"
+   },
+   {
+    "eu": "38",
+    "uk": "5",
+    "us_women": "7.5",
+    "us_men": "6"
+   },
+   {
+    "eu": "39",
+    "uk": "6",
+    "us_women": "8.5",
+    "us_men": "7"
+   },
+   {
+    "eu": "40",
+    "uk": "6.5",
+    "us_women": "9",
+    "us_men": "7.5"
+   },
+   {
+    "eu": "41",
+    "uk": "7.5",
+    "us_women": "10",
+    "us_men": "8.5"
+   },
+   {
+    "eu": "42",
+    "uk": "8",
+    "us_women": "10.5",
+    "us_men": "9"
+   },
+   {
+    "eu": "43",
+    "uk": "9",
+    "us_women": "11.5",
+    "us_men": "10"
+   },
+   {
+    "eu": "44",
+    "uk": "9.5",
+    "us_women": "12",
+    "us_men": "10.5"
+   },
+   {
+    "eu": "45",
+    "uk": "10.5",
+    "us_women": "13",
+    "us_men": "11.5"
+   },
+   {
+    "eu": "46",
+    "uk": "11",
+    "us_women": "13.5",
+    "us_men": "12"
+   }
+  ]
+ }
+}

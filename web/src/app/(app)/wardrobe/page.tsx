@@ -10,7 +10,7 @@ import { Button, Card, Chip } from "@/components/ui-kit";
 import { AddItemsSheet, EditItemSheet } from "@/components/item-editor";
 
 export default function WardrobePage() {
-    const { t, lang, items, addItems, profile } = useStore();
+    const { t, label, items, addItems, profile } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<Item | null>(null);
@@ -54,7 +54,7 @@ export default function WardrobePage() {
                     <p className="text-[#636E72] max-w-md mx-auto">{t("wardrobe.emptyBody")}</p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("wardrobe.addFirst")}</Button>
-                        <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang, profile.wear))}>{t("today.trySample")}</Button>
+                        <Button variant="outline" onClick={() => addItems(sampleWardrobe(profile.wear))}>{t("today.trySample")}</Button>
                     </div>
                 </Card>
             ) : (
@@ -65,7 +65,7 @@ export default function WardrobePage() {
                             <li key={i.id}>
                                 <button type="button" onClick={() => setEditing(i)} className="w-full text-start group">
                                     <ItemVisual item={i} className="w-full aspect-[4/5] rounded-2xl group-hover:ring-2 ring-[#FF7F50] transition" />
-                                    <p className="mt-2 text-sm font-semibold leading-tight">{i.name || `${t(`color.${i.color}`)} ${t(`cat.${i.category}`)}`}</p>
+                                    <p className="mt-2 text-sm font-semibold leading-tight">{label(i)}</p>
                                     <p className="text-xs text-[#636E72]">
                                         {[i.brand, i.size].filter(Boolean).join(" · ")}
                                         {i.brand || i.size ? " · " : ""}

@@ -16,7 +16,7 @@ export function OutfitOptions({ outfits, rain, chooseLabel, onChoose, chosenIds 
     onChoose: (o: Outfit) => void;
     chosenIds?: string[];
 }) {
-    const { t } = useStore();
+    const { t, label } = useStore();
     const [index, setIndex] = useState(0);
     const [previewing, setPreviewing] = useState(false);
     const o = outfits[Math.min(index, outfits.length - 1)];
@@ -39,7 +39,7 @@ export function OutfitOptions({ outfits, rain, chooseLabel, onChoose, chosenIds 
                 {o.items.map((i) => (
                     <li key={i.id} className="space-y-1">
                         <ItemVisual item={i} className="w-full aspect-[4/5] rounded-2xl" />
-                        <p className="text-xs sm:text-sm font-semibold leading-tight">{i.name || `${t(`color.${i.color}`)} ${t(`cat.${i.category}`)}`}</p>
+                        <p className="text-xs sm:text-sm font-semibold leading-tight">{label(i)}</p>
                     </li>
                 ))}
             </ul>

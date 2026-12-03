@@ -1,0 +1,122 @@
+[
+ {
+  "id": "cotton",
+  "en": "Cotton",
+  "ar": "قطن",
+  "warmthShift": 0
+ },
+ {
+  "id": "linen",
+  "en": "Linen",
+  "ar": "كتان",
+  "warmthShift": -1
+ },
+ {
+  "id": "wool",
+  "en": "Wool",
+  "ar": "صوف",
+  "warmthShift": 1
+ },
+ {
+  "id": "cashmere",
+  "en": "Cashmere",
+  "ar": "كشمير",
+  "warmthShift": 1
+ },
+ {
+  "id": "knit",
+  "en": "Knit",
+  "ar": "تريكو",
+  "warmthShift": 1
+ },
+ {
+  "id": "fleece",
+  "en": "Fleece",
+  "ar": "فليس",
+  "warmthShift": 1
+ },
+ {
+  "id": "down",
+  "en": "Down / padded",
+  "ar": "محشو بالريش",
+  "warmthShift": 1
+ },
+ {
+  "id": "denim",
+  "en": "Denim",
+  "ar": "جينز",
+  "warmthShift": 0
+ },
+ {
+  "id": "leather",
+  "en": "Leather",
+  "ar": "جلد",
+  "warmthShift": 0
+ },
+ {
+  "id": "suede",
+  "en": "Suede",
+  "ar": "شمواه",
+  "warmthShift": 0
+ },
+ {
+  "id": "silk",
+  "en": "Silk",
+  "ar": "حرير",
+  "warmthShift": -1
+ },
+ {
+  "id": "satin",
+  "en": "Satin",
+  "ar": "ساتان",
+  "warmthShift": -1
+ },
+ {
+  "id": "viscose",
+  "en": "Viscose",
+  "ar": "فسكوز",
+  "warmthShift": -1
+ },
+ {
+  "id": "polyester",
+  "en": "Polyester",
+  "ar": "بوليستر",
+  "warmthShift": 0
+ },
+ {
+  "id": "jersey",
+  "en": "Jersey",
+  "ar": "جيرسي",
+  "warmthShift": 0
+ },
+ {
+  "id": "elastane",
+  "en": "Stretch",
+  "ar": "مطّاط",
+  "warmthShift": 0
+ },
+ {
+  "id": "mesh",
+  "en": "Mesh",
+  "ar": "شبك",
+  "warmthShift": -1
+ },
+ {
+  "id": "corduroy",
+  "en": "Corduroy",
+  "ar": "قطيفة مضلعة",
+  "warmthShift": 1
+ },
+ {
+  "id": "velvet",
+  "en": "Velvet",
+  "ar": "مخمل",
+  "warmthShift": 1
+ },
+ {
+  "id": "chiffon",
+  "en": "Chiffon",
+  "ar": "شيفون",
+  "warmthShift": -1
+ }
+]

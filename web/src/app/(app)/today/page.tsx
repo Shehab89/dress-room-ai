@@ -24,7 +24,7 @@ function greetingKey() {
 }
 
 export default function TodayPage() {
-    const { t, lang, profile, items, addItems, markWorn, events } = useStore();
+    const { t, label, profile, items, addItems, markWorn, events } = useStore();
     const [weather, setWeather] = useState<Weather | null>(null);
     const [weatherFailed, setWeatherFailed] = useState(false);
     const [band, setBand] = useState<TempBand>("cool");
@@ -70,7 +70,7 @@ export default function TodayPage() {
     }, [items, profile, missing.length]);
 
     const shareText = outfit
-        ? `${t("share.intro")}\n${outfit.items.map((i) => `• ${i.name ?? `${t(`color.${i.color}`)} ${t(`cat.${i.category}`)}`}`).join("\n")}`
+        ? `${t("share.intro")}\n${outfit.items.map((i) => `• ${label(i)}`).join("\n")}`
         : "";
 
     return (
@@ -122,7 +122,7 @@ export default function TodayPage() {
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <Button variant="accent" onClick={() => setAdding(true)}>{t("today.addClothes")}</Button>
-                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe(lang, profile.wear))}>{t("today.trySample")}</Button>}
+                        {!items.length && <Button variant="outline" onClick={() => addItems(sampleWardrobe(profile.wear))}>{t("today.trySample")}</Button>}
                     </div>
                 </Card>
             )}
@@ -139,7 +139,7 @@ export default function TodayPage() {
                                 {outfit.items.map((i) => (
                                     <li key={i.id} className="space-y-1.5">
                                         <ItemVisual item={i} className="w-full aspect-[4/5] rounded-2xl" />
-                                        <p className="text-sm font-semibold leading-tight">{i.name || `${t(`color.${i.color}`)} ${t(`cat.${i.category}`)}`}</p>
+                                        <p className="text-sm font-semibold leading-tight">{label(i)}</p>
                                         <p className="text-xs text-[#636E72]">{t(`cat.${i.category}`)}</p>
                                     </li>
                                 ))}

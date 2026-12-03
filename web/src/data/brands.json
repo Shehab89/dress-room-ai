@@ -1,0 +1,902 @@
+[
+ {
+  "id": "zara",
+  "name": "Zara",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "ES",
+  "site": "zara.com"
+ },
+ {
+  "id": "mango",
+  "name": "Mango",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "ES",
+  "site": "mango.com"
+ },
+ {
+  "id": "massimo-dutti",
+  "name": "Massimo Dutti",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "ES",
+  "site": "massimodutti.com"
+ },
+ {
+  "id": "bershka",
+  "name": "Bershka",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "ES",
+  "site": "bershka.com"
+ },
+ {
+  "id": "pullandbear",
+  "name": "Pull&Bear",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "ES",
+  "site": "pullandbear.com"
+ },
+ {
+  "id": "stradivarius",
+  "name": "Stradivarius",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "women",
+  "country": "ES",
+  "site": "stradivarius.com"
+ },
+ {
+  "id": "lefties",
+  "name": "Lefties",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "ES",
+  "site": "lefties.com"
+ },
+ {
+  "id": "handm",
+  "name": "H&M",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "SE",
+  "site": "hm.com"
+ },
+ {
+  "id": "cos",
+  "name": "COS",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "SE",
+  "site": "cos.com"
+ },
+ {
+  "id": "arket",
+  "name": "Arket",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "SE",
+  "site": "arket.com"
+ },
+ {
+  "id": "and-other-stories",
+  "name": "& Other Stories",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "women",
+  "country": "SE",
+  "site": "stories.com"
+ },
+ {
+  "id": "weekday",
+  "name": "Weekday",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "SE",
+  "site": "weekday.com"
+ },
+ {
+  "id": "monki",
+  "name": "Monki",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "women",
+  "country": "SE",
+  "site": "monki.com"
+ },
+ {
+  "id": "uniqlo",
+  "name": "Uniqlo",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "JP",
+  "site": "uniqlo.com"
+ },
+ {
+  "id": "primark",
+  "name": "Primark",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "IE",
+  "site": "primark.com"
+ },
+ {
+  "id": "canda",
+  "name": "C&A",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "BE",
+  "site": "c-and-a.com"
+ },
+ {
+  "id": "shein",
+  "name": "Shein",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "CN",
+  "site": "shein.com"
+ },
+ {
+  "id": "new-yorker",
+  "name": "New Yorker",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "DE",
+  "site": "newyorker.de"
+ },
+ {
+  "id": "esprit",
+  "name": "Esprit",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "esprit.com"
+ },
+ {
+  "id": "s-oliver",
+  "name": "s.Oliver",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "soliver.com"
+ },
+ {
+  "id": "tom-tailor",
+  "name": "Tom Tailor",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "tom-tailor.com"
+ },
+ {
+  "id": "only",
+  "name": "Only",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "women",
+  "country": "DK",
+  "site": "only.com"
+ },
+ {
+  "id": "vero-moda",
+  "name": "Vero Moda",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "women",
+  "country": "DK",
+  "site": "veromoda.com"
+ },
+ {
+  "id": "jack-and-jones",
+  "name": "Jack & Jones",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "men",
+  "country": "DK",
+  "site": "jackjones.com"
+ },
+ {
+  "id": "only-and-sons",
+  "name": "Only & Sons",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "men",
+  "country": "DK",
+  "site": "onlyandsons.com"
+ },
+ {
+  "id": "selected",
+  "name": "Selected",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DK",
+  "site": "selected.com"
+ },
+ {
+  "id": "reserved",
+  "name": "Reserved",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "PL",
+  "site": "reserved.com"
+ },
+ {
+  "id": "marks-and-spencer",
+  "name": "Marks & Spencer",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "GB",
+  "site": "marksandspencer.com"
+ },
+ {
+  "id": "next",
+  "name": "Next",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "GB",
+  "site": "next.co.uk"
+ },
+ {
+  "id": "river-island",
+  "name": "River Island",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "GB",
+  "site": "riverisland.com"
+ },
+ {
+  "id": "superdry",
+  "name": "Superdry",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "GB",
+  "site": "superdry.com"
+ },
+ {
+  "id": "gap",
+  "name": "Gap",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "gap.com"
+ },
+ {
+  "id": "abercrombie-and-fitch",
+  "name": "Abercrombie & Fitch",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "abercrombie.com"
+ },
+ {
+  "id": "hollister",
+  "name": "Hollister",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "US",
+  "site": "hollisterco.com"
+ },
+ {
+  "id": "america-today",
+  "name": "America Today",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "americatoday.com"
+ },
+ {
+  "id": "we-fashion",
+  "name": "WE Fashion",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "wefashion.com"
+ },
+ {
+  "id": "hema",
+  "name": "HEMA",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "hema.nl"
+ },
+ {
+  "id": "zeeman",
+  "name": "Zeeman",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "zeeman.com"
+ },
+ {
+  "id": "shoeby",
+  "name": "Shoeby",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "shoeby.nl"
+ },
+ {
+  "id": "costes",
+  "name": "Costes",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "costesfashion.com"
+ },
+ {
+  "id": "expresso",
+  "name": "Expresso",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "women",
+  "country": "NL",
+  "site": "expresso.nl"
+ },
+ {
+  "id": "sissy-boy",
+  "name": "Sissy-Boy",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "NL",
+  "site": "sissy-boy.com"
+ },
+ {
+  "id": "scotch-and-soda",
+  "name": "Scotch & Soda",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "NL",
+  "site": "scotch-soda.com"
+ },
+ {
+  "id": "g-star-raw",
+  "name": "G-Star RAW",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "NL",
+  "site": "g-star.com"
+ },
+ {
+  "id": "denham",
+  "name": "Denham",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "NL",
+  "site": "denhamthejeanmaker.com"
+ },
+ {
+  "id": "levi-s",
+  "name": "Levi's",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "levi.com"
+ },
+ {
+  "id": "lee",
+  "name": "Lee",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "lee.com"
+ },
+ {
+  "id": "wrangler",
+  "name": "Wrangler",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "wrangler.com"
+ },
+ {
+  "id": "diesel",
+  "name": "Diesel",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "IT",
+  "site": "diesel.com"
+ },
+ {
+  "id": "tommy-hilfiger",
+  "name": "Tommy Hilfiger",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "US",
+  "site": "tommy.com"
+ },
+ {
+  "id": "calvin-klein",
+  "name": "Calvin Klein",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "US",
+  "site": "calvinklein.com"
+ },
+ {
+  "id": "ralph-lauren",
+  "name": "Ralph Lauren",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "US",
+  "site": "ralphlauren.com"
+ },
+ {
+  "id": "lacoste",
+  "name": "Lacoste",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "FR",
+  "site": "lacoste.com"
+ },
+ {
+  "id": "hugo-boss",
+  "name": "Hugo Boss",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "DE",
+  "site": "hugoboss.com"
+ },
+ {
+  "id": "gant",
+  "name": "Gant",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "SE",
+  "site": "gant.com"
+ },
+ {
+  "id": "guess",
+  "name": "Guess",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "guess.com"
+ },
+ {
+  "id": "max-mara",
+  "name": "Max Mara",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "women",
+  "country": "IT",
+  "site": "maxmara.com"
+ },
+ {
+  "id": "burberry",
+  "name": "Burberry",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "all",
+  "country": "GB",
+  "site": "burberry.com"
+ },
+ {
+  "id": "gucci",
+  "name": "Gucci",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "all",
+  "country": "IT",
+  "site": "gucci.com"
+ },
+ {
+  "id": "prada",
+  "name": "Prada",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "all",
+  "country": "IT",
+  "site": "prada.com"
+ },
+ {
+  "id": "louis-vuitton",
+  "name": "Louis Vuitton",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "all",
+  "country": "FR",
+  "site": "louisvuitton.com"
+ },
+ {
+  "id": "dior",
+  "name": "Dior",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "all",
+  "country": "FR",
+  "site": "dior.com"
+ },
+ {
+  "id": "chanel",
+  "name": "Chanel",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "women",
+  "country": "FR",
+  "site": "chanel.com"
+ },
+ {
+  "id": "nike",
+  "name": "Nike",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "nike.com"
+ },
+ {
+  "id": "adidas",
+  "name": "Adidas",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "adidas.com"
+ },
+ {
+  "id": "puma",
+  "name": "Puma",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "puma.com"
+ },
+ {
+  "id": "new-balance",
+  "name": "New Balance",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "newbalance.com"
+ },
+ {
+  "id": "asics",
+  "name": "Asics",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "JP",
+  "site": "asics.com"
+ },
+ {
+  "id": "reebok",
+  "name": "Reebok",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "reebok.com"
+ },
+ {
+  "id": "converse",
+  "name": "Converse",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "converse.com"
+ },
+ {
+  "id": "vans",
+  "name": "Vans",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "vans.com"
+ },
+ {
+  "id": "lululemon",
+  "name": "Lululemon",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "CA",
+  "site": "lululemon.com"
+ },
+ {
+  "id": "gymshark",
+  "name": "Gymshark",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "GB",
+  "site": "gymshark.com"
+ },
+ {
+  "id": "the-north-face",
+  "name": "The North Face",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "US",
+  "site": "thenorthface.com"
+ },
+ {
+  "id": "columbia",
+  "name": "Columbia",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "columbia.com"
+ },
+ {
+  "id": "patagonia",
+  "name": "Patagonia",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "US",
+  "site": "patagonia.com"
+ },
+ {
+  "id": "fjallraven",
+  "name": "Fjällräven",
+  "kind": "brand",
+  "tier": "premium",
+  "for": "all",
+  "country": "SE",
+  "site": "fjallraven.com"
+ },
+ {
+  "id": "rains",
+  "name": "Rains",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DK",
+  "site": "rains.com"
+ },
+ {
+  "id": "canada-goose",
+  "name": "Canada Goose",
+  "kind": "brand",
+  "tier": "luxury",
+  "for": "all",
+  "country": "CA",
+  "site": "canadagoose.com"
+ },
+ {
+  "id": "timberland",
+  "name": "Timberland",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "US",
+  "site": "timberland.com"
+ },
+ {
+  "id": "dr-martens",
+  "name": "Dr. Martens",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "GB",
+  "site": "drmartens.com"
+ },
+ {
+  "id": "clarks",
+  "name": "Clarks",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "GB",
+  "site": "clarks.com"
+ },
+ {
+  "id": "ecco",
+  "name": "Ecco",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DK",
+  "site": "ecco.com"
+ },
+ {
+  "id": "birkenstock",
+  "name": "Birkenstock",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "birkenstock.com"
+ },
+ {
+  "id": "skechers",
+  "name": "Skechers",
+  "kind": "brand",
+  "tier": "budget",
+  "for": "all",
+  "country": "US",
+  "site": "skechers.com"
+ },
+ {
+  "id": "steve-madden",
+  "name": "Steve Madden",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "women",
+  "country": "US",
+  "site": "stevemadden.com"
+ },
+ {
+  "id": "aab",
+  "name": "Aab",
+  "kind": "brand",
+  "tier": "mid",
+  "for": "women",
+  "country": "GB",
+  "site": "aab.com"
+ },
+ {
+  "id": "modanisa",
+  "name": "Modanisa",
+  "kind": "store",
+  "tier": "mid",
+  "for": "women",
+  "country": "TR",
+  "site": "modanisa.com"
+ },
+ {
+  "id": "zalando",
+  "name": "Zalando",
+  "kind": "store",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "zalando.nl"
+ },
+ {
+  "id": "about-you",
+  "name": "About You",
+  "kind": "store",
+  "tier": "mid",
+  "for": "all",
+  "country": "DE",
+  "site": "aboutyou.nl"
+ },
+ {
+  "id": "asos",
+  "name": "ASOS",
+  "kind": "store",
+  "tier": "budget",
+  "for": "all",
+  "country": "GB",
+  "site": "asos.com"
+ },
+ {
+  "id": "de-bijenkorf",
+  "name": "de Bijenkorf",
+  "kind": "store",
+  "tier": "premium",
+  "for": "all",
+  "country": "NL",
+  "site": "debijenkorf.nl"
+ },
+ {
+  "id": "wehkamp",
+  "name": "Wehkamp",
+  "kind": "store",
+  "tier": "mid",
+  "for": "all",
+  "country": "NL",
+  "site": "wehkamp.nl"
+ },
+ {
+  "id": "bol",
+  "name": "bol",
+  "kind": "store",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "bol.com"
+ },
+ {
+  "id": "omoda",
+  "name": "Omoda",
+  "kind": "store",
+  "tier": "mid",
+  "for": "all",
+  "country": "NL",
+  "site": "omoda.nl"
+ },
+ {
+  "id": "manfield",
+  "name": "Manfield",
+  "kind": "store",
+  "tier": "mid",
+  "for": "all",
+  "country": "NL",
+  "site": "manfield.nl"
+ },
+ {
+  "id": "van-haren",
+  "name": "Van Haren",
+  "kind": "store",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "vanharen.nl"
+ },
+ {
+  "id": "sacha",
+  "name": "Sacha",
+  "kind": "store",
+  "tier": "budget",
+  "for": "all",
+  "country": "NL",
+  "site": "sacha.nl"
+ },
+ {
+  "id": "decathlon",
+  "name": "Decathlon",
+  "kind": "store",
+  "tier": "budget",
+  "for": "all",
+  "country": "FR",
+  "site": "decathlon.nl"
+ },
+ {
+  "id": "vinted",
+  "name": "Vinted",
+  "kind": "store",
+  "tier": "budget",
+  "for": "all",
+  "country": "LT",
+  "site": "vinted.nl"
+ }
+]

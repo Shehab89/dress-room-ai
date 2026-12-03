@@ -1,0 +1,50 @@
+[
+ {
+  "id": "solid",
+  "en": "Plain",
+  "ar": "سادة",
+  "busy": false
+ },
+ {
+  "id": "stripes",
+  "en": "Stripes",
+  "ar": "مقلّم",
+  "busy": true
+ },
+ {
+  "id": "checks",
+  "en": "Checks / plaid",
+  "ar": "كاروهات",
+  "busy": true
+ },
+ {
+  "id": "floral",
+  "en": "Floral",
+  "ar": "ورود",
+  "busy": true
+ },
+ {
+  "id": "dots",
+  "en": "Polka dots",
+  "ar": "منقّط",
+  "busy": true
+ },
+ {
+  "id": "animal",
+  "en": "Animal print",
+  "ar": "جلد حيوان",
+  "busy": true
+ },
+ {
+  "id": "graphic",
+  "en": "Print / logo",
+  "ar": "طبعة / شعار",
+  "busy": true
+ },
+ {
+  "id": "textured",
+  "en": "Textured",
+  "ar": "منسوج بارز",
+  "busy": false
+ }
+]

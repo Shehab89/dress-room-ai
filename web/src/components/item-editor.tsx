@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { AiEngineError, cleanPhoto } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
+import { brandsFor, MATERIALS, PATTERNS, SIZE_SYSTEMS, sizeSystemsFor, typeDefaults, typesFor, warmthWithMaterial } from "@/lib/clothing-db";
 import {
     CATEGORIES, COLORS, defaultsFor, newId, processPhoto, today,
     type Category, type Item, type Level,
@@ -29,8 +30,37 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     );
 }
 
+const inputClass = "mt-1 w-full min-h-11 px-3 rounded-xl bg-white border border-[#1A2E4C]/10 text-[#1A2E4C] font-normal";
+
+/** Size picker built from the size systems that fit the item, with a free-text fallback. */
+function SizeField({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
+    const { t, lang, profile } = useStore();
+    const systems = draft.category ? sizeSystemsFor(draft.category, draft.type, profile.wear) : ["letter" as const];
+    const known = systems.flatMap((s) => SIZE_SYSTEMS[s].values);
+    const [custom, setCustom] = useState(!!draft.size && !known.includes(draft.size));
+    if (systems[0] === "one") return null;
+    return (
+        <label className="text-sm font-semibold text-[#636E72]">{t("item.size")}
+            {custom ? (
+                <input value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} placeholder="M / 40" autoFocus className={inputClass} />
+            ) : (
+                <select value={draft.size ?? ""} className={inputClass}
+                    onChange={(e) => (e.target.value === "__other" ? setCustom(true) : set({ size: e.target.value || undefined }))}>
+                    <option value="">{t("item.sizeNone")}</option>
+                    {systems.map((s) => (
+                        <optgroup key={s} label={SIZE_SYSTEMS[s][lang]}>
+                            {SIZE_SYSTEMS[s].values.map((v) => <option key={`${s}-${v}`} value={v}>{v}</option>)}
+                        </optgroup>
+                    ))}
+                    <option value="__other">{t("item.sizeOther")}</option>
+                </select>
+            )}
+        </label>
+    );
+}
+
 function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
-    const { t } = useStore();
+    const { t, lang, profile } = useStore();
     const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
     const level = (key: "warmth" | "formality") => (
         <div className="grid grid-cols-3 gap-2">
@@ -41,26 +71,53 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
     );
     const showSleeves = draft.category === "top" || draft.category === "dress" || draft.category === "outer";
     const showLength = draft.category === "bottom" || draft.category === "dress";
+    const types = draft.category ? typesFor(draft.category, profile.wear) : [];
+    const brandList = brandsFor(profile.wear);
 
     return (
         <div className="space-y-5">
             <Field label={t("item.category")}>
                 <div className="flex flex-wrap gap-2">
                     {CATEGORIES.map((c) => (
-                        <Chip key={c} selected={draft.category === c} onClick={() => set({ category: c, ...defaultsFor(c), id: draft.id })}>{t(`cat.${c}`)}</Chip>
+                        <Chip key={c} selected={draft.category === c}
+                            onClick={() => draft.category !== c && set({ category: c, ...defaultsFor(c), type: undefined, material: undefined, id: draft.id })}>
+                            {t(`cat.${c}`)}
+                        </Chip>
                     ))}
                 </div>
             </Field>
+
+            {types.length > 0 && (
+                <Field label={t("item.type")}>
+                    <div className="flex flex-wrap gap-2">
+                        {types.map((g) => (
+                            <Chip key={g.id} selected={draft.type === g.id} className="!min-h-10 text-sm"
+                                onClick={() => set(draft.type === g.id ? { type: undefined } : typeDefaults(g))}>
+                                {g[lang]}
+                            </Chip>
+                        ))}
+                    </div>
+                </Field>
+            )}
 
             <Field label={t("item.color")}>
                 <div className="flex flex-wrap gap-2">
                     {COLORS.map((c) => (
                         <button key={c.id} type="button" onClick={() => set({ color: c.id })} aria-pressed={draft.color === c.id} aria-label={t(`color.${c.id}`)} title={t(`color.${c.id}`)}
                             className={`w-10 h-10 rounded-full border-2 transition-transform ${draft.color === c.id ? "border-[#FF7F50] scale-110" : "border-[#1A2E4C]/10"}`}
-                            style={{ backgroundColor: c.hex }} />
+                            style={{ background: c.id === "multi" ? "conic-gradient(#e57c2f, #e8c23a, #2f7d55, #3a7bd5, #7d5ba6, #e57c2f)" : c.hex }} />
                     ))}
                 </div>
                 <p className="text-sm text-[#636E72]">{t(`color.${draft.color}`)}</p>
+            </Field>
+
+            <Field label={t("item.pattern")}>
+                <div className="flex flex-wrap gap-2">
+                    {PATTERNS.map((p) => (
+                        <Chip key={p.id} selected={(draft.pattern ?? "solid") === p.id} className="!min-h-10 text-sm"
+                            onClick={() => set({ pattern: p.id === "solid" ? undefined : p.id })}>{p[lang]}</Chip>
+                    ))}
+                </div>
             </Field>
 
             {draft.category && draft.category !== "shoes" && (
@@ -79,16 +136,22 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
                 <summary className="cursor-pointer font-semibold text-sm">{t("item.more")}</summary>
                 <div className="grid grid-cols-2 gap-3 mt-3">
                     <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.name")}
-                        <input value={draft.name ?? ""} onChange={(e) => set({ name: e.target.value })} placeholder={t("item.namePlaceholder")}
-                            className="mt-1 w-full min-h-11 px-3 rounded-xl bg-white border border-[#1A2E4C]/10 text-[#1A2E4C] font-normal" />
+                        <input value={draft.name ?? ""} onChange={(e) => set({ name: e.target.value })} placeholder={t("item.namePlaceholder")} className={inputClass} />
                     </label>
                     <label className="text-sm font-semibold text-[#636E72]">{t("item.brand")}
-                        <input value={draft.brand ?? ""} onChange={(e) => set({ brand: e.target.value })} placeholder="Zara"
-                            className="mt-1 w-full min-h-11 px-3 rounded-xl bg-white border border-[#1A2E4C]/10 text-[#1A2E4C] font-normal" />
+                        <input value={draft.brand ?? ""} onChange={(e) => set({ brand: e.target.value })} placeholder={t("item.brandPlaceholder")}
+                            list="brand-list" autoComplete="off" className={inputClass} />
+                        <datalist id="brand-list">{brandList.map((b) => <option key={b.id} value={b.name} />)}</datalist>
                     </label>
-                    <label className="text-sm font-semibold text-[#636E72]">{t("item.size")}
-                        <input value={draft.size ?? ""} onChange={(e) => set({ size: e.target.value })} placeholder="M / 40"
-                            className="mt-1 w-full min-h-11 px-3 rounded-xl bg-white border border-[#1A2E4C]/10 text-[#1A2E4C] font-normal" />
+                    <SizeField key={`${draft.id}-${draft.type ?? draft.category}`} draft={draft} set={set} />
+                    <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.material")}
+                        <select value={draft.material ?? ""} className={inputClass}
+                            onChange={(e) => set(e.target.value
+                                ? { material: e.target.value, warmth: draft.category === "shoes" ? draft.warmth : warmthWithMaterial(draft.type, e.target.value, draft.warmth) }
+                                : { material: undefined })}>
+                            <option value="">{t("item.sizeNone")}</option>
+                            {MATERIALS.map((m) => <option key={m.id} value={m.id}>{m[lang]}</option>)}
+                        </select>
                     </label>
                     <p className="col-span-2 text-xs text-[#636E72]">{t("item.sizeWhy")}</p>
                 </div>

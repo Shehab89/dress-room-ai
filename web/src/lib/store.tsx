@@ -5,6 +5,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEFAULT_PROFILE, today, type Item, type Profile } from "./wardrobe";
 import { dict, type Lang, type TKey } from "./i18n";
+import { arabicColorFor, typeName } from "./clothing-db";
 import type { PlanEvent } from "./events";
 
 interface Store {
@@ -12,6 +13,8 @@ interface Store {
     lang: Lang;
     setLang: (l: Lang) => void;
     t: (key: TKey | string, vars?: Record<string, string | number>) => string;
+    /** Display name for an item: its own name, or "Green T-shirt" / "تيشيرت أخضر". */
+    label: (item: Pick<Item, "name" | "color" | "category" | "type">) => string;
     profile: Profile;
     updateProfile: (p: Partial<Profile>) => void;
     items: Item[];
@@ -82,6 +85,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return s;
     }, [lang]);
 
+    const label = useCallback((item: Pick<Item, "name" | "color" | "category" | "type">) => {
+        if (item.name) return item.name;
+        const kind = typeName(item.type, lang) ?? t(`cat.${item.category}`);
+        const color = t(`color.${item.color}`);
+        if (lang === "ar") return `${kind} ${arabicColorFor(item.type, item.color) ?? color}`;
+        // "Green jumper", but keep "Green T-shirt".
+        const noun = /^[A-Z][a-z]/.test(kind) ? kind.charAt(0).toLowerCase() + kind.slice(1) : kind;
+        return `${color} ${noun}`;
+    }, [lang, t]);
+
     const updateProfile = useCallback((p: Partial<Profile>) => {
         setProfile((prev) => {
             const next = { ...prev, ...p };
@@ -142,8 +155,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const value = useMemo<Store>(() => ({
-        ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents,
-    }), [ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents]);
+        ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents,
+    }), [ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents]);
 
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

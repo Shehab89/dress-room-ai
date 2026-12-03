@@ -10,7 +10,7 @@ import { ItemVisual } from "@/components/item-visual";
 import { Card, Chip, buttonClass } from "@/components/ui-kit";
 
 export default function ShopPage() {
-    const { t, items, profile } = useStore();
+    const { t, label, items, profile } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
     const [showOver, setShowOver] = useState(false);
 
@@ -110,7 +110,7 @@ export default function ShopPage() {
                         {toSell.slice(0, 4).map((i) => (
                             <li key={i.id} className="flex items-center gap-3">
                                 <ItemVisual item={i} compact className="w-12 h-14 rounded-xl" />
-                                <span className="flex-1 text-sm font-semibold">{i.name || `${t(`color.${i.color}`)} ${t(`cat.${i.category}`)}`}</span>
+                                <span className="flex-1 text-sm font-semibold">{label(i)}</span>
                                 <a href={sellUrl(i.name || `${i.color} ${i.category}`)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "!min-h-10 text-sm")}>{t("sell.cta")}</a>
                             </li>
                         ))}

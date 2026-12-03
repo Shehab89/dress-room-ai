@@ -13,13 +13,13 @@ import { Button } from "@/components/ui-kit";
 
 // Three short, skippable steps. Everything can be changed later under "Me".
 export default function StartPage() {
-    const { t, lang, ready, profile, updateProfile, items, addItems } = useStore();
+    const { t, ready, profile, updateProfile, items, addItems } = useStore();
     const router = useRouter();
     const [step, setStep] = useState(0);
 
     const finish = (withSample: boolean) => {
         updateProfile({ onboarded: true });
-        if (withSample && items.length === 0) addItems(sampleWardrobe(lang, profile.wear));
+        if (withSample && items.length === 0) addItems(sampleWardrobe(profile.wear));
         router.push(withSample ? "/today" : "/wardrobe?add=1");
     };
 

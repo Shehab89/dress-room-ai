@@ -12,9 +12,16 @@ export const OCCASION_FORMALITY: Record<Occasion, Level> = { everyday: 1, work: 
 
 export type ColorId =
     | "black" | "white" | "grey" | "navy" | "beige" | "camel" | "brown" | "denim"
-    | "olive" | "green" | "blue" | "burgundy" | "red" | "pink" | "yellow" | "purple";
+    | "olive" | "green" | "blue" | "burgundy" | "red" | "pink" | "yellow" | "purple"
+    | "cream" | "khaki" | "lightblue" | "teal" | "mint" | "orange" | "mustard" | "coral" | "lilac" | "silver" | "gold" | "multi";
 
-export interface ColorInfo { id: ColorId; hex: string; neutral: boolean }
+export interface ColorInfo {
+    id: ColorId;
+    hex: string;
+    neutral: boolean;
+    /** Left out of colour detection from photos (e.g. "multicolour"). */
+    noDetect?: boolean;
+}
 
 export const COLORS: ColorInfo[] = [
     { id: "black", hex: "#1f1f1f", neutral: true },
@@ -33,6 +40,18 @@ export const COLORS: ColorInfo[] = [
     { id: "pink", hex: "#e9a3b8", neutral: false },
     { id: "yellow", hex: "#e8c23a", neutral: false },
     { id: "purple", hex: "#7d5ba6", neutral: false },
+    { id: "cream", hex: "#efe6d2", neutral: true },
+    { id: "khaki", hex: "#a8996a", neutral: true },
+    { id: "lightblue", hex: "#a9c8e8", neutral: false },
+    { id: "teal", hex: "#2a7f84", neutral: false },
+    { id: "mint", hex: "#a8dcc4", neutral: false },
+    { id: "orange", hex: "#e57c2f", neutral: false },
+    { id: "mustard", hex: "#c99a2e", neutral: false },
+    { id: "coral", hex: "#f08070", neutral: false },
+    { id: "lilac", hex: "#c3a6d8", neutral: false },
+    { id: "silver", hex: "#c7c9cc", neutral: true, noDetect: true },
+    { id: "gold", hex: "#c8a24a", neutral: false, noDetect: true },
+    { id: "multi", hex: "#b0a0c0", neutral: false, noDetect: true },
 ];
 
 export const colorInfo = (id: ColorId): ColorInfo => COLORS.find((c) => c.id === id) ?? COLORS[0];
@@ -47,6 +66,12 @@ export interface Item {
     longSleeves: boolean;
     /** Ankle / floor length (bottoms, dresses) */
     longLength: boolean;
+    /** Garment type id from the clothing database, e.g. "jeans" or "wool-coat". */
+    type?: string;
+    /** Material id from the clothing database. */
+    material?: string;
+    /** Pattern id from the clothing database; plain when left out. */
+    pattern?: string;
     name?: string;
     brand?: string;
     size?: string;
@@ -104,6 +129,7 @@ export function nearestColor(r: number, g: number, b: number): ColorId {
     let best: ColorId = "black";
     let bestDist = Infinity;
     for (const c of COLORS) {
+        if (c.noDetect) continue;
         const n = parseInt(c.hex.slice(1), 16);
         const dr = r - (n >> 16), dg = g - ((n >> 8) & 255), db = b - (n & 255);
         // Weighted distance roughly matching human perception.
