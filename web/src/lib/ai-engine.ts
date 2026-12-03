@@ -3,6 +3,8 @@
 import { analysisOptions, type ItemAnalysis } from "./item-ai";
 
 const AI_ENGINE_URL = (process.env.NEXT_PUBLIC_AI_ENGINE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+// A live site without an engine address has no AI features: say so instead of calling localhost.
+const ENGINE_SET = !!process.env.NEXT_PUBLIC_AI_ENGINE_URL || process.env.NODE_ENV !== "production";
 
 export type BodyShape = "Hourglass" | "Pear" | "Rectangle" | "Apple" | "Inverted Triangle";
 
@@ -23,6 +25,7 @@ export class AiEngineError extends Error {
 }
 
 async function post(path: string, body: FormData, signal?: AbortSignal): Promise<Response> {
+    if (!ENGINE_SET) throw new AiEngineError("The AI engine isn't set up on this site yet.", 503);
     let response: Response;
     try {
         response = await fetch(`${AI_ENGINE_URL}${path}`, { method: "POST", body, signal });
