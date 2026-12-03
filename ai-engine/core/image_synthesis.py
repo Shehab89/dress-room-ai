@@ -1,61 +1,67 @@
+import logging
 import os
+
 import requests
-from fastapi import HTTPException
 from dotenv import load_dotenv
+from fastapi import HTTPException
 
 # ==========================================
 # Nano Banana 2 (Gemini 3 Flash Image) Integration
 # ==========================================
-# Load environment variables to securely access the API keys
 load_dotenv()
 
-NANO_BANANA_API_URL = os.getenv("NANO_BANANA_API_URL")
+logger = logging.getLogger(__name__)
 
-def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> bytes:
+TIMEOUT_SECONDS = float(os.getenv("NANO_BANANA_TIMEOUT_SECONDS", "60"))
+# One retry for transient failures (timeouts, connection resets, 502/503/504).
+MAX_ATTEMPTS = 2
+RETRYABLE_STATUS = {502, 503, 504}
+
+
+def generate_virtual_tryon(user_image_bytes: bytes, garment_prompt: str) -> tuple[bytes, str]:
+    """Send the user's photo and garment description to the image engine.
+
+    Returns the generated image bytes and their media type.
     """
-    Orchestrates the image+text-to-image (editing/in-painting) process.
-    Sends the user's base image and the desired clothing style to the Nano Banana 2 API.
-    Returns the binary data of the newly generated image.
-    """
-    
-    # 1. Security check to ensure the API URL is configured correctly
-    if not NANO_BANANA_API_URL:
+    api_url = os.getenv("NANO_BANANA_API_URL")
+    if not api_url:
         raise HTTPException(
-            status_code=500, 
-            detail="Server configuration error: Nano Banana API URL is missing."
+            status_code=503,
+            detail="Virtual try-on is not configured on the server.",
         )
 
-    # 2. Construct the multipart payload for the external API request
-    # We send the image as a binary file and the instructions as form data
-    files = {
-        'base_image': ('user_photo.jpg', user_image_bytes, 'image/jpeg')
-    }
+    files = {"base_image": ("user_photo.jpg", user_image_bytes, "image/jpeg")}
     data = {
-        'prompt': garment_prompt,
-        'mode': 'in-painting',
-        'target_area': 'clothing' # Instructs the model to preserve the face and background
+        "prompt": garment_prompt,
+        "mode": "in-painting",
+        "target_area": "clothing",  # preserve the face and background
     }
 
-    try:
-        # 3. Execute the network request to the AI generation engine
-        # We use a 30-second timeout because high-fidelity image synthesis takes time
-        response = requests.post(
-            NANO_BANANA_API_URL,
-            files=files,
-            data=data,
-            timeout=30.0
-        )
-        
-        # 4. Handle HTTP errors returned by the external API (e.g., quota exceeded, bad request)
-        response.raise_for_status()
-        
-        # 5. Return the raw bytes of the generated image 
-        # The FastAPI router will later send this directly to the Next.js frontend
-        return response.content
-        
-    except requests.exceptions.RequestException as e:
-        # Catch network timeouts, connection errors, or API rejections
-        raise HTTPException(
-            status_code=502, 
-            detail=f"Failed to communicate with the image synthesis engine: {str(e)}"
-        )
+    last_error = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            response = requests.post(api_url, files=files, data=data, timeout=TIMEOUT_SECONDS)
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            last_error = exc
+            logger.warning("Try-on request failed (attempt %d): %s", attempt, exc)
+            continue
+
+        if response.status_code in RETRYABLE_STATUS and attempt < MAX_ATTEMPTS:
+            logger.warning("Try-on engine returned %d, retrying", response.status_code)
+            continue
+
+        if response.status_code == 429:
+            raise HTTPException(status_code=429, detail="The try-on engine is busy. Please try again in a minute.")
+        if not response.ok:
+            logger.error("Try-on engine error %d: %s", response.status_code, response.text[:500])
+            raise HTTPException(status_code=502, detail="The try-on engine could not generate this look.")
+
+        media_type = response.headers.get("content-type", "").split(";")[0].strip()
+        if not media_type.startswith("image/"):
+            logger.error("Try-on engine returned non-image content: %s", media_type)
+            raise HTTPException(status_code=502, detail="The try-on engine returned an unexpected response.")
+        return response.content, media_type
+
+    if isinstance(last_error, requests.Timeout):
+        raise HTTPException(status_code=504, detail="The try-on engine took too long. Please try again.")
+    raise HTTPException(status_code=502, detail="Could not reach the try-on engine.")

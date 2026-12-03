@@ -1,68 +1,97 @@
-import mediapipe as mp
+import threading
+
 import numpy as np
 from PIL import Image
-import io
+
+from core.body_shape import classify_body_shape, silhouette_width
 
 # ==========================================
 # MediaPipe Pose Initialization
 # ==========================================
-# We load the machine learning model into memory once to optimize processing speed.
-# static_image_mode=True is used because we are processing isolated images, not a video stream.
-mp_pose = mp.solutions.pose
-pose = mp_pose.Pose(static_image_mode=True, min_detection_confidence=0.5)
+# The model is loaded lazily, once, and guarded by a lock: a MediaPipe graph is
+# not safe to call from several request threads at the same time.
+_pose = None
+_pose_lock = threading.Lock()
 
-def extract_body_metrics(image_bytes: bytes) -> dict:
+
+def _get_pose():
+    global _pose
+    if _pose is None:
+        import mediapipe as mp
+
+        _pose = mp.solutions.pose.Pose(
+            static_image_mode=True,
+            model_complexity=2,
+            enable_segmentation=True,
+            min_detection_confidence=0.5,
+        )
+    return _pose
+
+
+# Landmark indices from MediaPipe's 33-point pose model.
+LEFT_SHOULDER, RIGHT_SHOULDER = 11, 12
+LEFT_HIP, RIGHT_HIP = 23, 24
+MIN_VISIBILITY = 0.5
+
+
+def extract_body_metrics(image: Image.Image) -> dict:
+    """Measure shoulder, waist and hip widths from a front-facing full-body photo.
+
+    Widths are measured on the person's silhouette (segmentation mask) along the
+    shoulder line, the waist (narrowest row between shoulders and hips) and the
+    hip line. Landmark-only distances are a poor proxy: MediaPipe's hip points are
+    hip *joints*, which sit well inside the visible hip line.
     """
-    Analyzes a user's master photo to extract geometric body proportions.
-    Returns a dictionary containing relative widths and an estimated body shape.
-    """
-    
-    # 1. Convert the raw binary image data into a readable format for the AI
-    # We convert it to an RGB numpy array because MediaPipe requires this specific matrix format.
-    try:
-        image = Image.open(io.BytesIO(image_bytes)).convert('RGB')
-        image_np = np.array(image)
-    except Exception as e:
-        return {"error": f"Failed to process image file: {str(e)}"}
+    image_np = np.array(image)
+    height, width = image_np.shape[:2]
 
-    # 2. Execute the computer vision model to find the 33 skeletal landmarks
-    results = pose.process(image_np)
+    with _pose_lock:
+        results = _get_pose().process(image_np)
 
-    # Return an error if no human body is detected in the image
     if not results.pose_landmarks:
-        return {"error": "No human body detected in the provided image."}
+        return {"error": "No person detected. Use a well-lit, full-body photo facing the camera."}
 
-    landmarks = results.pose_landmarks.landmark
+    lm = results.pose_landmarks.landmark
+    key_points = [lm[i] for i in (LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP)]
+    if any(p.visibility < MIN_VISIBILITY for p in key_points):
+        return {"error": "Shoulders and hips must be clearly visible. Stand facing the camera with your full body in frame."}
 
-    # 3. Extract the spatial coordinates for the shoulders and hips
-    # MediaPipe returns normalized coordinates (between 0.0 and 1.0) relative to image dimensions.
-    left_shoulder = landmarks[mp_pose.PoseLandmark.LEFT_SHOULDER.value]
-    right_shoulder = landmarks[mp_pose.PoseLandmark.RIGHT_SHOULDER.value]
-    left_hip = landmarks[mp_pose.PoseLandmark.LEFT_HIP.value]
-    right_hip = landmarks[mp_pose.PoseLandmark.RIGHT_HIP.value]
+    ls, rs, lh, rh = [(p.x * width, p.y * height) for p in key_points]
+    shoulder_y = (ls[1] + rs[1]) / 2
+    hip_y = (lh[1] + rh[1]) / 2
+    center_x = int((ls[0] + rs[0] + lh[0] + rh[0]) / 4)
+    torso = hip_y - shoulder_y
+    if torso <= 0:
+        return {"error": "Could not read your posture. Please stand upright facing the camera."}
 
-    # 4. Calculate relative distances using the Euclidean distance formula (Pythagorean theorem)
-    # Distance = square_root((x2 - x1)^2 + (y2 - y1)^2)
-    shoulder_width = np.sqrt((left_shoulder.x - right_shoulder.x)**2 + (left_shoulder.y - right_shoulder.y)**2)
-    hip_width = np.sqrt((left_hip.x - right_hip.x)**2 + (left_hip.y - right_hip.y)**2)
+    mask = results.segmentation_mask
+    if mask is not None:
+        # The silhouette's shoulder line sits a little below the shoulder joints,
+        # and the widest part of the hips a little below the hip joints.
+        shoulder_w = silhouette_width(mask, int(shoulder_y + 0.08 * torso), center_x)
+        hip_w = max(
+            silhouette_width(mask, int(hip_y + f * torso), center_x) for f in (0.0, 0.1, 0.2)
+        )
+        waist_rows = range(int(shoulder_y + 0.45 * torso), int(shoulder_y + 0.85 * torso) + 1)
+        waist_widths = [silhouette_width(mask, r, center_x) for r in waist_rows]
+        waist_w = min((w for w in waist_widths if w > 0), default=0)
+        method = "silhouette"
+    else:
+        shoulder_w = float(np.hypot(ls[0] - rs[0], ls[1] - rs[1]))
+        hip_w = float(np.hypot(lh[0] - rh[0], lh[1] - rh[1]))
+        waist_w = 0
+        method = "landmarks"
 
-    # 5. Determine the mathematical ratio between shoulders and hips
-    # We add 0.0001 to prevent a mathematical "division by zero" error.
-    ratio = shoulder_width / (hip_width + 0.0001)
-    
-    # 6. Apply logic to classify the geometric body shape based on the ratio
-    body_shape = "Rectangle"
-    if ratio > 1.05:
-        body_shape = "Inverted Triangle"
-    elif ratio < 0.95:
-        body_shape = "Pear"
-    elif 0.95 <= ratio <= 1.05:
-        body_shape = "Hourglass" 
+    if shoulder_w <= 0 or hip_w <= 0:
+        return {"error": "Could not separate you from the background. Try a plain background and arms slightly away from your body."}
 
-    # Return the structured data back to the FastAPI router
+    waist = waist_w if waist_w > 0 else None
     return {
-        "shoulder_width_relative": round(shoulder_width, 4),
-        "hip_width_relative": round(hip_width, 4),
-        "shoulder_to_hip_ratio": round(ratio, 4),
-        "estimated_body_shape": body_shape
+        "shoulder_width_relative": round(shoulder_w / width, 4),
+        "waist_width_relative": round(waist / width, 4) if waist else None,
+        "hip_width_relative": round(hip_w / width, 4),
+        "shoulder_to_hip_ratio": round(shoulder_w / hip_w, 4),
+        "waist_to_hip_ratio": round(waist / hip_w, 4) if waist else None,
+        "estimated_body_shape": classify_body_shape(shoulder_w, waist, hip_w),
+        "method": method,
     }

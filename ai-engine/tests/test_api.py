@@ -1,0 +1,83 @@
+import io
+from unittest.mock import patch
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from main import app
+
+client = TestClient(app)
+
+
+def jpeg_bytes(size=(40, 80)):
+    buffer = io.BytesIO()
+    Image.new("RGB", size, "white").save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+def test_health():
+    assert client.get("/").json()["status"] == "online"
+
+
+def test_analyze_rejects_non_image():
+    r = client.post("/api/biometrics/analyze", files={"file": ("a.txt", b"hi", "text/plain")})
+    assert r.status_code == 400
+
+
+def test_analyze_rejects_corrupt_image():
+    r = client.post("/api/biometrics/analyze", files={"file": ("a.jpg", b"not an image", "image/jpeg")})
+    assert r.status_code == 400
+
+
+def test_analyze_rejects_oversized_upload():
+    big = b"0" * (10 * 1024 * 1024 + 1)
+    r = client.post("/api/biometrics/analyze", files={"file": ("a.jpg", big, "image/jpeg")})
+    assert r.status_code == 413
+
+
+def test_analyze_no_person_is_422_not_500():
+    with patch("routes.biometrics.extract_body_metrics", return_value={"error": "No person detected."}):
+        r = client.post("/api/biometrics/analyze", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "No person detected."
+
+
+def test_analyze_success():
+    metrics = {"estimated_body_shape": "Pear"}
+    with patch("routes.biometrics.extract_body_metrics", return_value=metrics):
+        r = client.post("/api/biometrics/analyze", files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 200
+    assert r.json()["data"] == metrics
+
+
+def test_tryon_requires_prompt():
+    r = client.post(
+        "/api/tryon/generate",
+        files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"garment_prompt": "   "},
+    )
+    assert r.status_code == 400
+
+
+def test_tryon_returns_engine_media_type():
+    with patch("routes.tryon.generate_virtual_tryon", return_value=(b"PNGDATA", "image/png")):
+        r = client.post(
+            "/api/tryon/generate",
+            files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+            data={"garment_prompt": "navy blazer"},
+        )
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+    assert r.content == b"PNGDATA"
+
+
+def test_tryon_not_configured_is_503(monkeypatch):
+    monkeypatch.delenv("NANO_BANANA_API_URL", raising=False)
+    r = client.post(
+        "/api/tryon/generate",
+        files={"file": ("a.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"garment_prompt": "navy blazer"},
+    )
+    assert r.status_code == 503

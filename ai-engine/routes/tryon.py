@@ -1,58 +1,42 @@
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Response
+import logging
+
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+
 from core.image_synthesis import generate_virtual_tryon
+from core.image_utils import load_image, read_upload, to_jpeg
 
-# ==========================================
-# Virtual Try-On API Router Setup
-# ==========================================
-# We create a dedicated router for the image generation service.
-router = APIRouter(
-    prefix="/api/tryon",
-    tags=["Virtual Try-On"]
-)
+logger = logging.getLogger(__name__)
 
+router = APIRouter(prefix="/api/tryon", tags=["Virtual Try-On"])
+
+MAX_PROMPT_LENGTH = 500
+
+
+# Sync endpoint: the outbound HTTP call is blocking, so it runs in the thread pool.
 @router.post("/generate")
-async def process_virtual_tryon(
+def process_virtual_tryon(
     file: UploadFile = File(...),
-    garment_prompt: str = Form(...) # We use Form to accept the text description alongside the image file
+    garment_prompt: str = Form(...),
 ):
-    """
-    Endpoint: POST /api/tryon/generate
-    Receives the user's base image and a text prompt describing the clothing.
-    Calls the Nano Banana 2 integration and returns the synthesized image directly to the client.
-    """
-    
-    # 1. Basic validation to ensure the uploaded file is an image
-    if not file.content_type.startswith("image/"):
-        raise HTTPException(
-            status_code=400, 
-            detail="Invalid file type. Please upload a valid image file."
-        )
-        
-    # 2. Validate that the garment prompt is not empty
-    # The AI engine needs a description to know what to generate
-    if not garment_prompt or len(garment_prompt.strip()) == 0:
+    """Render the described garment onto the user's photo and return the image."""
+    prompt = garment_prompt.strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Please describe the clothing to try on.")
+    if len(prompt) > MAX_PROMPT_LENGTH:
         raise HTTPException(
             status_code=400,
-            detail="Garment prompt cannot be empty. Please describe the clothing."
+            detail=f"The clothing description is too long (max {MAX_PROMPT_LENGTH} characters).",
         )
 
+    # Normalise to an upright, reasonably sized JPEG; the engine expects JPEG.
+    image_bytes = to_jpeg(load_image(read_upload(file)))
+
     try:
-        # 3. Read the image from the HTTP request into memory (RAM)
-        user_image_bytes = await file.read()
-        
-        # 4. Pass the data to our synthesis core to interact with the AI model
-        generated_image_bytes = generate_virtual_tryon(user_image_bytes, garment_prompt)
-        
-        # 5. Return the raw image directly as an HTTP Response
-        # We set the media_type to 'image/jpeg' so the frontend browser renders it immediately as a picture
-        return Response(content=generated_image_bytes, media_type="image/jpeg")
-        
-    except HTTPException as http_exc:
-        # If the image_synthesis logic raised an HTTP error (like a quota issue), we pass it through
-        raise http_exc
-    except Exception as e:
-        # Catch unexpected crashes
-        raise HTTPException(
-            status_code=500, 
-            detail=f"An unexpected error occurred during image synthesis: {str(e)}"
-        )
+        content, media_type = generate_virtual_tryon(image_bytes, prompt)
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Unexpected try-on failure")
+        raise HTTPException(status_code=500, detail="Something went wrong while generating your look.")
+
+    return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store"})
