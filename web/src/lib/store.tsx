@@ -5,6 +5,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEFAULT_PROFILE, today, type Item, type Profile } from "./wardrobe";
 import { dict, type Lang, type TKey } from "./i18n";
+import type { PlanEvent } from "./events";
 
 interface Store {
     ready: boolean;
@@ -19,12 +20,14 @@ interface Store {
     removeItem: (id: string) => void;
     markWorn: (ids: string[]) => void;
     resetAll: () => void;
+    events: PlanEvent[];
+    saveEvents: (events: PlanEvent[]) => void;
     saveError: boolean;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-const KEYS = { profile: "dr:profile", items: "dr:items", lang: "dr:lang" };
+const KEYS = { profile: "dr:profile", items: "dr:items", lang: "dr:lang", events: "dr:events" };
 
 function read<T>(key: string, fallback: T): T {
     try {
@@ -50,6 +53,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
     const [items, setItems] = useState<Item[]>([]);
     const [saveError, setSaveError] = useState(false);
+    const [events, setEvents] = useState<PlanEvent[]>([]);
 
     useEffect(() => {
         const storedLang = read<Lang | null>(KEYS.lang, null);
@@ -61,6 +65,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const { hijab, ...rest } = stored;
         setProfile({ ...DEFAULT_PROFILE, ...(hijab ? { headwear: "always" as const } : {}), ...rest });
         setItems(read<Item[]>(KEYS.items, []).map((i) => ((i.category as string) === "hijab" ? { ...i, category: "headwear" as const } : i)));
+        setEvents(read<PlanEvent[]>(KEYS.events, []));
         setReady(true);
     }, []);
 
@@ -123,15 +128,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
     }, [persistItems]);
 
+    const saveEvents = useCallback((next: PlanEvent[]) => {
+        const sorted = [...next].sort((a, b) => a.date.localeCompare(b.date));
+        setEvents(sorted);
+        setSaveError(!write(KEYS.events, sorted));
+    }, []);
+
     const resetAll = useCallback(() => {
         try { Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
         setProfile(DEFAULT_PROFILE);
         setItems([]);
+        setEvents([]);
     }, []);
 
     const value = useMemo<Store>(() => ({
-        ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError,
-    }), [ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError]);
+        ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents,
+    }), [ready, lang, setLang, t, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents]);
 
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

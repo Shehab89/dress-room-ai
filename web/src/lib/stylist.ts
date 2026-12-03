@@ -2,7 +2,7 @@
 
 import {
     colorInfo, daysSince, OCCASION_FORMALITY,
-    type Category, type ColorId, type Item, type Occasion, type Profile,
+    type Category, type ColorId, type Item, type Level, type Occasion, type Profile,
 } from "./wardrobe";
 
 export type TempBand = "cold" | "cool" | "mild" | "hot";
@@ -21,11 +21,24 @@ export interface Outfit {
     reasons: string[];
 }
 
+/** How the user wants to feel in the outfit. */
+export type Mood = "comfortable" | "polished" | "standout" | "lowkey";
+export const MOODS: Mood[] = ["comfortable", "polished", "standout", "lowkey"];
+
+export type Setting = "indoor" | "outdoor" | "both";
+
 export interface StyleContext {
     band: TempBand;
-    occasion: Occasion;
+    /** Target dressiness for the occasion. */
+    formality: Level;
+    /** Translation key describing the occasion, e.g. "why.occasion.work". */
+    purposeKey: string;
+    mood?: Mood;
+    setting?: Setting;
     profile: Pick<Profile, "modest" | "headwear">;
 }
+
+export const occasionContext = (occasion: Occasion) => ({ formality: OCCASION_FORMALITY[occasion], purposeKey: `why.occasion.${occasion}` });
 
 const isNeutral = (c: ColorId) => colorInfo(c).neutral;
 
@@ -43,8 +56,8 @@ function warmthScore(item: Item, band: TempBand): number {
     return -Math.abs(item.warmth - ideal) * (band === "hot" || band === "cold" ? 2 : 1);
 }
 
-function formalityScore(item: Item, occasion: Occasion): number {
-    const diff = item.formality - OCCASION_FORMALITY[occasion];
+function formalityScore(item: Item, target: Level): number {
+    const diff = item.formality - target;
     // Slightly overdressed is fine, underdressed for an event is not.
     return diff >= 0 ? -diff : diff * 2;
 }
@@ -70,8 +83,28 @@ export function compatible(a: Item, b: Item): boolean {
     return colorHarmony([a.color, b.color]) > 0;
 }
 
+function moodScore(item: Item, ctx: StyleContext): number {
+    switch (ctx.mood) {
+        case "comfortable":
+            // Relaxed shoes and softer pieces; never go stiff unless the occasion demands it.
+            return (item.category === "shoes" && item.formality === 1 ? 1.5 : 0) - (item.formality > ctx.formality ? 1 : 0);
+        case "polished":
+            return item.formality >= ctx.formality ? 0.8 : -0.8;
+        default:
+            return 0;
+    }
+}
+
 function itemScore(item: Item, ctx: StyleContext): number {
-    return warmthScore(item, ctx.band) + formalityScore(item, ctx.occasion) + freshness(item);
+    return warmthScore(item, ctx.band) + formalityScore(item, ctx.formality) + freshness(item) + moodScore(item, ctx);
+}
+
+/** Colour scoring for the whole outfit, adjusted for "stand out" and "low-key". */
+function outfitColorScore(colors: ColorId[], mood?: Mood): number {
+    const accents = new Set(colors.filter((c) => !isNeutral(c))).size;
+    if (mood === "standout") return accents === 1 ? 3 : accents === 0 ? -1 : colorHarmony(colors);
+    if (mood === "lowkey") return accents === 0 ? 2.5 : -1.5 * accents;
+    return colorHarmony(colors) * 1.5;
 }
 
 // Small deterministic random so "Shuffle" gives a different but stable result.
@@ -103,7 +136,7 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
     const needsOuter = ctx.band === "cold" || ctx.band === "cool";
     const outfits: Outfit[] = bases.map((base) => {
         const chosen = [...base];
-        if (needsOuter || (ctx.band === "mild" && ctx.occasion !== "everyday")) {
+        if (needsOuter || (ctx.band === "mild" && ctx.formality >= 2)) {
             const o = pickBest(outers, chosen, ctx, seed);
             if (o && (needsOuter || itemScore(o, ctx) > -1)) chosen.push(o);
         }
@@ -115,7 +148,7 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         }
 
         let score = chosen.reduce((s, i) => s + itemScore(i, ctx), 0) / chosen.length;
-        score += colorHarmony(chosen.map((i) => i.color)) * 1.5;
+        score += outfitColorScore(chosen.map((i) => i.color), ctx.mood);
         if (base.length === 2 && Math.abs(base[0].formality - base[1].formality) > 1) score -= 2;
         if (needsOuter && !chosen.some((i) => i.category === "outer")) score -= 2;
         score += jitter(seed, base.map((b) => b.id).join()) * 1.2;
@@ -125,16 +158,35 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         else if (ctx.band === "cool") reasons.push("why.cool");
         else if (ctx.band === "hot") reasons.push("why.hot");
         else reasons.push("why.mild");
-        reasons.push(`why.occasion.${ctx.occasion}`);
+        reasons.push(ctx.purposeKey);
+        const accentCount = chosen.filter((i) => !isNeutral(i.color)).length;
+        if (ctx.mood === "standout") reasons.push(accentCount ? "why.mood.standout" : "why.mood.standoutNone");
+        else if (ctx.mood === "lowkey") reasons.push(accentCount ? "why.mood.lowkeyAccent" : "why.mood.lowkey");
+        else if (ctx.mood) reasons.push(`why.mood.${ctx.mood}`);
+        if (ctx.setting === "indoor" && needsOuter) reasons.push("why.indoor");
+        if (ctx.setting === "outdoor" && ctx.band !== "hot") reasons.push("why.outdoor");
         const accents = chosen.filter((i) => !isNeutral(i.color));
-        reasons.push(accents.length === 0 ? "why.allNeutral" : "why.oneAccent");
+        if (ctx.mood !== "standout" && ctx.mood !== "lowkey") reasons.push(accents.length === 0 ? "why.allNeutral" : "why.oneAccent");
         if (chosen.some((i) => i.wornDates.length === 0 || (daysSince(i.wornDates[0]) ?? 0) > 14)) reasons.push("why.fresh");
         if (ctx.profile.modest) reasons.push("why.coverage");
 
         return { items: chosen, score, reasons };
     });
 
-    return outfits.sort((a, b) => b.score - a.score).slice(0, limit);
+    outfits.sort((a, b) => b.score - a.score);
+
+    // Keep the options genuinely different: each new option must change at least two pieces.
+    const picked: Outfit[] = [];
+    for (const o of outfits) {
+        if (picked.length >= limit) break;
+        const ids = new Set(o.items.map((i) => i.id));
+        const differs = (p: Outfit) => {
+            const pIds = new Set(p.items.map((i) => i.id));
+            return p.items.filter((i) => !ids.has(i.id)).length + o.items.filter((i) => !pIds.has(i.id)).length;
+        };
+        if (picked.every((p) => differs(p) >= 3)) picked.push(o);
+    }
+    return picked;
 }
 
 /** What's missing for the stylist to work at all. */

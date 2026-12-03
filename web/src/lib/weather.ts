@@ -36,3 +36,24 @@ export async function getWeather(place: Place, signal?: AbortSignal): Promise<We
         rain: (j.daily.precipitation_probability_max?.[0] ?? 0) >= 50 || j.current.precipitation > 0,
     };
 }
+
+export interface DayForecast { minC: number; maxC: number; rainChance: number }
+
+/** Daily forecast for the next 16 days, keyed by ISO date (YYYY-MM-DD). */
+export async function getForecast(place: Place, signal?: AbortSignal): Promise<Record<string, DayForecast>> {
+    const url =
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
+        `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error("forecast failed");
+    const j = await res.json();
+    const out: Record<string, DayForecast> = {};
+    (j.daily.time as string[]).forEach((d, i) => {
+        out[d] = {
+            minC: Math.round(j.daily.temperature_2m_min[i]),
+            maxC: Math.round(j.daily.temperature_2m_max[i]),
+            rainChance: j.daily.precipitation_probability_max?.[i] ?? 0,
+        };
+    });
+    return out;
+}

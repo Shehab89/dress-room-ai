@@ -6,13 +6,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, CloudRain, MapPin, MessageCircle, Shuffle, Sparkles, Shirt, ArrowRight } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { getWeather, type Weather } from "@/lib/weather";
-import { missingBasics, outfitsUnlocked, suggestOutfits, tempBand, type TempBand, modestOk } from "@/lib/stylist";
+import { missingBasics, occasionContext, outfitsUnlocked, suggestOutfits, tempBand, type TempBand, modestOk } from "@/lib/stylist";
 import { CATALOG, forWearer, sampleWardrobe } from "@/lib/catalog";
 import { OCCASIONS, type Occasion } from "@/lib/wardrobe";
 import { ItemVisual, GarmentArt } from "@/components/garment-art";
 import { Button, Card, Chip } from "@/components/ui-kit";
 import { AddItemsSheet } from "@/components/item-editor";
 import { PreviewSheet } from "@/components/preview-sheet";
+import { RecommendSheet } from "@/components/recommend-sheet";
+import { addDays } from "@/lib/events";
 
 const BANDS: TempBand[] = ["cold", "cool", "mild", "hot"];
 
@@ -22,7 +24,7 @@ function greetingKey() {
 }
 
 export default function TodayPage() {
-    const { t, lang, profile, items, addItems, markWorn } = useStore();
+    const { t, lang, profile, items, addItems, markWorn, events } = useStore();
     const [weather, setWeather] = useState<Weather | null>(null);
     const [weatherFailed, setWeatherFailed] = useState(false);
     const [band, setBand] = useState<TempBand>("cool");
@@ -32,6 +34,8 @@ export default function TodayPage() {
     const [worn, setWorn] = useState(false);
     const [adding, setAdding] = useState(false);
     const [previewing, setPreviewing] = useState(false);
+    const [recommending, setRecommending] = useState(false);
+    const nextPlan = events.find((e) => e.date >= addDays(0));
 
     useEffect(() => {
         if (!profile.city) return;
@@ -46,7 +50,7 @@ export default function TodayPage() {
 
     const missing = missingBasics(items, profile.modest);
     const outfits = useMemo(
-        () => (missing.length ? [] : suggestOutfits(items, { band: effectiveBand, occasion, profile }, 0, 12)),
+        () => (missing.length ? [] : suggestOutfits(items, { band: effectiveBand, ...occasionContext(occasion), profile }, 0, 12)),
         [items, effectiveBand, occasion, profile, missing.length],
     );
     // "Another idea" walks down the ranked list, then wraps around.
@@ -165,6 +169,17 @@ export default function TodayPage() {
                 </AnimatePresence>
             )}
 
+            {/* Something special coming up? */}
+            <Card className="flex flex-col sm:flex-row sm:items-center gap-4 !bg-[#1A2E4C] text-white border-none">
+                <div className="flex-1">
+                    <p className="font-bold text-lg">{t("today.recTitle")}</p>
+                    {nextPlan ? (
+                        <Link href="/plans" className="text-sm text-white/80 underline">{t("today.nextPlan", { title: nextPlan.title, when: nextPlan.date === addDays(0) ? t("rec.today") : nextPlan.date === addDays(1) ? t("rec.tomorrow") : nextPlan.date.slice(5).split("-").reverse().join("/") })}</Link>
+                    ) : <p className="text-sm text-white/80">{t("today.recBody")}</p>}
+                </div>
+                <Button variant="accent" onClick={() => setRecommending(true)}><Sparkles className="w-4 h-4" />{t("rec.cta")}</Button>
+            </Card>
+
             {pick && (
                 <Link href="/shop" className="block">
                     <Card className="flex items-center gap-4 hover:border-[#FF7F50]/40 transition-colors">
@@ -180,6 +195,7 @@ export default function TodayPage() {
             )}
 
             <AddItemsSheet open={adding} onClose={() => setAdding(false)} />
+            <RecommendSheet open={recommending} onClose={() => setRecommending(false)} />
             {outfit && <PreviewSheet open={previewing} onClose={() => setPreviewing(false)} items={outfit.items} />}
         </div>
     );
