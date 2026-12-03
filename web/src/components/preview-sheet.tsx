@@ -102,7 +102,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     const share = async () => {
         const blob = blobRef.current;
         if (!blob) return;
-        const text = t("preview.shareText");
+        const text = t("preview.shareText", { url: `${window.location.origin}/` });
         const file = new File([blob], "dress-room-look.png", { type: blob.type || "image/png" });
         if (navigator.canShare?.({ files: [file] })) {
             try { await navigator.share({ files: [file], text }); return; }
