@@ -1,0 +1,59 @@
+// Client for the Dress Room FastAPI engine (ai-engine/).
+
+const AI_ENGINE_URL = (process.env.NEXT_PUBLIC_AI_ENGINE_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+export type BodyShape = "Hourglass" | "Pear" | "Rectangle" | "Apple" | "Inverted Triangle";
+
+export interface BodyMetrics {
+    shoulder_width_relative: number;
+    waist_width_relative: number | null;
+    hip_width_relative: number;
+    shoulder_to_hip_ratio: number;
+    waist_to_hip_ratio: number | null;
+    estimated_body_shape: BodyShape;
+    method: "silhouette" | "landmarks";
+}
+
+export class AiEngineError extends Error {
+    constructor(message: string, public status?: number) {
+        super(message);
+        this.name = "AiEngineError";
+    }
+}
+
+async function post(path: string, body: FormData, signal?: AbortSignal): Promise<Response> {
+    let response: Response;
+    try {
+        response = await fetch(`${AI_ENGINE_URL}${path}`, { method: "POST", body, signal });
+    } catch (err) {
+        if ((err as Error).name === "AbortError") throw err;
+        throw new AiEngineError("Can't reach the Dress Room AI engine. Check your connection and try again.");
+    }
+    if (!response.ok) {
+        let message = "Something went wrong. Please try again.";
+        try {
+            const data = await response.json();
+            if (typeof data?.detail === "string") message = data.detail;
+        } catch {
+            // Non-JSON error body: keep the generic message.
+        }
+        throw new AiEngineError(message, response.status);
+    }
+    return response;
+}
+
+export async function analyzeBody(photo: Blob, signal?: AbortSignal): Promise<BodyMetrics> {
+    const form = new FormData();
+    form.append("file", photo, "photo.jpg");
+    const response = await post("/api/biometrics/analyze", form, signal);
+    const json = await response.json();
+    return json.data as BodyMetrics;
+}
+
+export async function generateTryOn(photo: Blob, garmentPrompt: string, signal?: AbortSignal): Promise<Blob> {
+    const form = new FormData();
+    form.append("file", photo, "photo.jpg");
+    form.append("garment_prompt", garmentPrompt);
+    const response = await post("/api/tryon/generate", form, signal);
+    return response.blob();
+}
