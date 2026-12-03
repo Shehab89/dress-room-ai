@@ -131,19 +131,25 @@ function pickBest(pool: Item[], base: Item[], ctx: StyleContext, seed: number): 
 /** Shoes worn without socks. */
 const OPEN_SHOES = new Set(["sandals", "arabic-sandals", "slides", "flip-flops", "heels", "block-heels", "kitten-heels", "mules", "wedges", "ballet-flats", "espadrilles", "platform-shoes", "slippers"]);
 
-export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit = 5): Outfit[] {
+/**
+ * Every outfit the wardrobe can make for this context, best first.
+ * With `must`, only outfits that include that item (used to show a shop idea as a full look).
+ */
+function rankOutfits(items: Item[], ctx: StyleContext, seed = 0, must?: Item): Outfit[] {
     const ok = items.filter((i) => modestOk(i, ctx.profile.modest));
-    const by = (c: Category) => ok.filter((i) => i.category === c);
-    const tops = by("top"), bottoms = by("bottom"), dresses = by("dress");
+    const by = (c: Category) => (must?.category === c ? [must] : ok.filter((i) => i.category === c));
+    const tops = by("top"), bottoms = by("bottom"), dresses = must && must.category !== "dress" ? ok.filter((i) => i.category === "dress") : by("dress");
     const outers = by("outer"), shoes = by("shoes"), socks = by("socks"), headwear = by("headwear");
 
-    const bases: Item[][] = [...dresses.map((d) => [d])];
+    let bases: Item[][] = [...dresses.map((d) => [d])];
     for (const t of tops) for (const b of bottoms) bases.push([t, b]);
+    // A must-have top/bottom/dress only appears in its own bases.
+    if (must && (must.category === "top" || must.category === "bottom" || must.category === "dress")) bases = bases.filter((b) => b.includes(must));
 
     const needsOuter = ctx.band === "cold" || ctx.band === "cool";
     const outfits: Outfit[] = bases.map((base) => {
         const chosen = [...base];
-        if (needsOuter || (ctx.band === "mild" && ctx.formality >= 2)) {
+        if (needsOuter || (ctx.band === "mild" && ctx.formality >= 2) || must?.category === "outer") {
             const o = pickBest(outers, chosen, ctx, seed);
             if (o && (needsOuter || itemScore(o, ctx) > -1)) chosen.push(o);
         }
@@ -154,7 +160,7 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
             const so = pickBest(socks, chosen, ctx, seed);
             if (so) chosen.push(so);
         }
-        if (ctx.profile.headwear === "always" || (ctx.profile.headwear === "cold" && ctx.band === "cold")) {
+        if (must?.category === "headwear" || ctx.profile.headwear === "always" || (ctx.profile.headwear === "cold" && ctx.band === "cold")) {
             const h = pickBest(headwear, chosen, ctx, seed);
             if (h) chosen.push(h);
         }
@@ -190,6 +196,11 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
     });
 
     outfits.sort((a, b) => b.score - a.score);
+    return must ? outfits.filter((o) => o.items.includes(must)) : outfits;
+}
+
+export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit = 5): Outfit[] {
+    const outfits = rankOutfits(items, ctx, seed);
 
     // Keep the options genuinely different: each new option must change at least two pieces.
     const picked: Outfit[] = [];
@@ -203,6 +214,31 @@ export function suggestOutfits(items: Item[], ctx: StyleContext, seed = 0, limit
         if (picked.every((p) => differs(p) >= 3)) picked.push(o);
     }
     return picked;
+}
+
+/** The best full outfit the user could wear with `candidate` (a piece they don't own yet). */
+export function completeLook(candidate: Item, items: Item[], ctx: StyleContext): Outfit | undefined {
+    return rankOutfits([...items, candidate], ctx, 0, candidate)[0];
+}
+
+/** Whether a piece is right for this weather on its own (not too warm, not too light). */
+export function suitsWeather(item: Item, band: TempBand): boolean {
+    if (item.category === "shoes") {
+        const open = OPEN_SHOES.has(item.type ?? "");
+        return band === "hot" ? item.warmth <= 2 : band === "cold" ? !open : !(open && band === "cool");
+    }
+    if (item.category === "socks") return band === "cold" ? item.warmth >= 2 : band !== "hot" || item.warmth === 1;
+    if (item.category === "headwear") return band === "cold" ? item.warmth >= 2 : band === "hot" ? item.warmth === 1 : true;
+    if (item.category === "outer") return band === "cold" ? item.warmth === 3 : band === "cool" ? item.warmth >= 2 : band === "mild" ? item.warmth <= 2 : false;
+    const ideal = { cold: 3, cool: 2, mild: 2, hot: 1 }[band];
+    if (band === "cold" && item.category === "bottom" && !item.longLength) return false;
+    return Math.abs(item.warmth - ideal) <= (band === "cold" ? 1 : band === "hot" ? 0 : 1);
+}
+
+/** Today's season from the month, for when no city is set (northern hemisphere). */
+export function seasonBand(date = new Date()): TempBand {
+    const m = date.getMonth();
+    return m === 11 || m <= 1 ? "cold" : m <= 3 || m >= 9 ? "cool" : m === 4 || m === 8 ? "mild" : "hot";
 }
 
 /** What's missing for the stylist to work at all. */

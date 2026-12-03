@@ -58,7 +58,7 @@ export default function TodayPage() {
     const onlyOne = outfits.length === 1;
 
     // Best "complete the look" idea: the piece that adds the most outfits.
-    const pick = useMemo(() => (missing.length ? null : gapIdeas(items, profile, 1)[0] ?? null), [items, profile, missing.length]);
+    const pick = useMemo(() => (missing.length ? null : gapIdeas(items, profile, effectiveBand, 1)[0] ?? null), [items, profile, effectiveBand, missing.length]);
 
     const shareText = outfit
         ? `${t("share.intro")}\n${outfit.items.map((i) => `• ${label(i)}`).join("\n")}`

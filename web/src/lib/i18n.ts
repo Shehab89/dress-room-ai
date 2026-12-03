@@ -107,7 +107,10 @@ const en = {
     "item.brand": "Brand", "item.size": "Size", "item.sizeWhy": "Your sizes help us tell you which size to buy in each brand.",
     "edit.title": "Edit item", "edit.worn": "Worn {n} times", "edit.delete": "Delete", "edit.confirmDelete": "Tap again to delete", "edit.save": "Save changes",
 
-    "shop.title": "Fill the gaps", "shop.subtitle": "The pieces that would make the most new outfits with what you already own.",
+    "shop.title": "Fill the gaps", "shop.subtitle": "Pieces that complete a full outfit with your own clothes, right for the weather.",
+    "shop.forToday": "For today: {temp}° in {city} ({band})", "shop.forSeason": "For this season ({band}). Add your city under Me for today's weather.",
+    "shop.fullLook": "Full outfit with your clothes", "shop.new": "New",
+    "shop.fills.top": "You have no top for this weather", "shop.fills.bottom": "You have no trousers or skirt for this weather", "shop.fills.outer": "You have no coat or jacket warm enough for this weather", "shop.fills.shoes": "You have no shoes for this weather", "shop.fills.socks": "Warm socks for the cold",
     "shop.makes": "Makes {n} new outfits with your clothes", "shop.complete": "Your wardrobe already covers the basics well. Nothing to add right now.",
     "shop.realNote": "\"Find in stores\" searches real shops, up to your budget of €{budget} per piece.",
     "shop.addFirst": "Add some clothes to your wardrobe first, so we can tell what you're missing.",
@@ -290,7 +293,10 @@ const ar: Record<TKey, string> = {
     "item.brand": "الماركة", "item.size": "المقاس", "item.sizeWhy": "مقاساتك تساعدنا لنخبرك أي مقاس تشتري من كل ماركة.",
     "edit.title": "تعديل القطعة", "edit.worn": "لُبست {n} مرة", "edit.delete": "حذف", "edit.confirmDelete": "اضغط مرة أخرى للحذف", "edit.save": "حفظ التغييرات",
 
-    "shop.title": "ما ينقص خزانتك", "shop.subtitle": "القطع التي تصنع أكبر عدد من الإطلالات الجديدة مع ما تملكه.",
+    "shop.title": "ما ينقص خزانتك", "shop.subtitle": "قطع تكمّل إطلالة كاملة مع ملابسك، ومناسبة للجو.",
+    "shop.forToday": "لجو اليوم: {temp}° في {city} ({band})", "shop.forSeason": "لهذا الموسم ({band}). أضف مدينتك في صفحة حسابي لتظهر اقتراحات حسب جو اليوم.",
+    "shop.fullLook": "إطلالة كاملة مع ملابسك", "shop.new": "جديد",
+    "shop.fills.top": "ما عندك قطعة علوية مناسبة لهذا الجو", "shop.fills.bottom": "ما عندك بنطلون أو تنورة مناسبة لهذا الجو", "shop.fills.outer": "ما عندك جاكيت أو معطف دافئ كفاية لهذا الجو", "shop.fills.shoes": "ما عندك حذاء مناسب لهذا الجو", "shop.fills.socks": "جوارب دافئة للبرد",
     "shop.makes": "تصنع {n} إطلالة جديدة مع ملابسك", "shop.complete": "خزانتك تغطي الأساسيات جيداً. لا شيء ينقص الآن.",
     "shop.realNote": "زر «ابحث في المتاجر» يبحث في متاجر حقيقية ضمن ميزانيتك {budget}€ للقطعة.",
     "shop.addFirst": "أضف بعض الملابس إلى خزانتك أولاً، لنعرف ما ينقصك.",
