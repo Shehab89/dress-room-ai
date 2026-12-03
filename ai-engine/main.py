@@ -1,48 +1,45 @@
+import logging
+import os
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# تهيئة التطبيق الأساسي
+from routes import biometrics, tryon
+
+load_dotenv()
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+
 app = FastAPI(
     title="Dress Room AI Engine",
     description="Backend engine for biometric analysis and image synthesis",
-    version="1.0.0"
+    version="1.1.0",
 )
 
-# إعداد CORS (Cross-Origin Resource Sharing)
-# هذا الإعداد ضروري جداً للسماح للواجهة الأمامية (Next.js) بالتواصل مع هذا الخادم بأمان
+# Comma-separated list of front-end origins allowed to call this API.
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", os.getenv("NEXT_PUBLIC_APP_URL", "http://localhost:3000")).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"], # رابط Next.js المحلي (سنضيف رابط الإنتاج لاحقاً)
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-# نقطة فحص أساسية للتأكد من أن الخادم يعمل بكفاءة (Health Check)
-@app.get("/")
-async def root():
-    return {
-        "status": "online", 
-        "message": "Dress Room AI Engine is running perfectly",
-        "system": "FastAPI"
-    }
-
-# ملاحظة: سنقوم في الملفات القادمة بإنشاء مسارات (Routes) 
-# لتحليل قياسات الجسم (MediaPipe) وتوليد الصور (Nano Banana 2) وربطها هنا.
-
-
-@app.get("/")
-async def root():
-    return {
-        "status": "online", 
-        "message": "Dress Room AI Engine is running perfectly",
-        "system": "FastAPI"
-    }
-
-# --- الأسطر الجديدة التي يجب إضافتها في نهاية الملف ---
-from routes import biometrics
 app.include_router(biometrics.router)
-
-
-from routes import tryon
 app.include_router(tryon.router)
+
+
+@app.get("/")
+async def root():
+    """Health check."""
+    return {
+        "status": "online",
+        "message": "Dress Room AI Engine is running",
+        "tryon_configured": bool(os.getenv("GEMINI_API_KEY")),
+    }
