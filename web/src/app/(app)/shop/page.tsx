@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ExternalLink, Ruler, Sparkles, Thermometer } from "lucide-react";
+import { AlertCircle, ExternalLink, Ruler, Sparkles, Thermometer, Wand2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { findInStoresUrl, sellUrl } from "@/lib/catalog";
-import { gapIdeas } from "@/lib/gaps";
-import { seasonBand, tempBand, unworn, type TempBand } from "@/lib/stylist";
+import { completeOutfitIdeas, gapIdeas, type StylistNote } from "@/lib/gaps";
+import { material } from "@/lib/clothing-db";
+import { MOODS, seasonBand, tempBand, unworn, type Mood, type TempBand } from "@/lib/stylist";
 import { getWeather } from "@/lib/weather";
-import { CATEGORIES, type Category } from "@/lib/wardrobe";
+import { CATEGORIES, OCCASIONS, type Category, type Item, type Occasion } from "@/lib/wardrobe";
 import { ItemVisual } from "@/components/item-visual";
 import { Card, Chip, buttonClass } from "@/components/ui-kit";
 
 export default function ShopPage() {
-    const { t, label, items, profile } = useStore();
+    const { t, label, lang, items, profile } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
+    const [occasion, setOccasion] = useState<Occasion>("everyday");
+    const [mood, setMood] = useState<Mood | undefined>();
 
     // Ideas are for today's weather in the user's city, or for the season when no city is set.
     const [temp, setTemp] = useState<number | null>(null);
@@ -24,7 +27,19 @@ export default function ShopPage() {
         return () => ctrl.abort();
     }, [profile.city]);
     const band: TempBand = temp !== null ? tempBand(temp) : seasonBand();
-    const ideas = useMemo(() => gapIdeas(items, profile, band, 16), [items, profile, band]);
+    // Stylist first: what your own best outfits are missing, then pieces that open up new outfits.
+    const ideas = useMemo(() => {
+        const complete = completeOutfitIdeas(items, profile, band, occasion, mood);
+        const types = new Set(complete.map((i) => i.item.type));
+        return [...complete, ...gapIdeas(items, profile, band, 16, occasion, mood).filter((i) => !types.has(i.item.type))];
+    }, [items, profile, band, occasion, mood]);
+    const names = (list: Item[] = []) => list.map((p) => label(p)).join(lang === "ar" ? "، " : ", ");
+    const noteText = (n: StylistNote) => t(n.key, {
+        color: n.color ? t(`color.${n.color}`) : "",
+        material: n.material ? (material(n.material)?.[lang] ?? n.material) : "",
+        with: names(n.with),
+        piece: n.piece ? label(n.piece) : "",
+    });
     const bandName = t(`band.${band}`).replace(/\s*\(.*\)\s*$/, "");
     const list = ideas.filter((r) => filter === "all" || r.item.category === filter);
     const toSell = unworn(items);
@@ -46,6 +61,18 @@ export default function ShopPage() {
                 <p className="text-sm bg-amber-50 text-amber-900 rounded-2xl p-4">{t("shop.addFirst")}</p>
             )}
 
+            <div className="space-y-2">
+                <p className="text-sm font-semibold">{t("shop.occasion")}</p>
+                <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+                    {OCCASIONS.map((o) => <Chip key={o} selected={occasion === o} onClick={() => setOccasion(o)}>{t(`occasion.${o}`)}</Chip>)}
+                </div>
+                <p className="text-sm font-semibold">{t("shop.mood")}</p>
+                <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+                    <Chip selected={!mood} onClick={() => setMood(undefined)}>{t("shop.moodAny")}</Chip>
+                    {MOODS.map((m) => <Chip key={m} selected={mood === m} onClick={() => setMood(m)}>{t(`mood.${m}`)}</Chip>)}
+                </div>
+            </div>
+
             <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
                 <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("wardrobe.all")}</Chip>
                 {CATEGORIES.filter((c) => c !== "headwear" || profile.headwear !== "never").map((c) => <Chip key={c} selected={filter === c} onClick={() => setFilter(c)}>{t(`cat.${c}`)}</Chip>)}
@@ -56,17 +83,27 @@ export default function ShopPage() {
             )}
 
             <ul className="grid sm:grid-cols-2 gap-4">
-                {list.map(({ item, n, size, pairs, fills, brands }) => (
+                {list.map(({ item, n, size, pairs, fills, brands, missing, replaces, notes }) => (
                     <li key={item.id}>
                         <Card className="h-full flex flex-col gap-4">
                             <div className="flex gap-4">
                                 <ItemVisual item={item} className="w-24 h-28 shrink-0 rounded-2xl" />
                                 <div className="min-w-0 space-y-2">
+                                    {missing && <p className="text-xs font-bold uppercase tracking-wide text-[#FF7F50]">{t(`shop.missing.${missing}`)}</p>}
                                     <p className="font-semibold leading-tight">{label(item)}</p>
                                     {fills && <p className="flex gap-2 text-sm font-semibold text-amber-800"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{t(`shop.fills.${fills}`)}</p>}
                                     {n > 0 && <p className="flex gap-2 text-sm text-emerald-800"><Sparkles className="w-4 h-4 shrink-0 mt-0.5" />{t("shop.makes", { n })}</p>}
                                 </div>
                             </div>
+
+                            {notes.length > 0 && (
+                                <div className="rounded-2xl bg-[#FFF4EE] px-3 py-2.5">
+                                    <p className="flex items-center gap-1.5 text-xs font-bold text-[#C4542C] mb-1"><Wand2 className="w-3.5 h-3.5" />{t("shop.stylist")}</p>
+                                    <ul className="space-y-1 text-sm text-[#2D3436] list-disc ps-4">
+                                        {notes.map((n, k) => <li key={k}>{noteText(n)}</li>)}
+                                    </ul>
+                                </div>
+                            )}
 
                             <dl className="grid grid-cols-3 gap-2 text-center">
                                 <div className="rounded-xl bg-[#F4F7F6] px-2 py-2">
@@ -92,7 +129,7 @@ export default function ShopPage() {
 
                             {pairs.length > 0 && (
                                 <div>
-                                    <p className="text-xs font-semibold text-[#636E72] mb-2">{t("shop.fullLook")}</p>
+                                    <p className="text-xs font-semibold text-[#636E72] mb-2">{missing ? t(replaces ? "shop.lookUpgraded" : "shop.lookCompleted") : t("shop.fullLook")}</p>
                                     <div className="flex flex-wrap gap-2">
                                         <div className="relative">
                                             <ItemVisual item={item} compact className="w-14 h-16 rounded-xl ring-2 ring-[#FF7F50]" />

@@ -23,6 +23,9 @@ const MODEST_WOMEN = ["Bouguessa", "Hessa Falasi", "Rabia Z", "Haute Hijab", "In
 const ARABIC_TYPES_MEN = new Set(["thobe", "kandura", "winter-thobe", "jalabiya-men", "bisht", "sadriya", "shemagh", "ghutra", "taqiyah", "kuma", "arabic-sandals"]);
 const ARABIC_TYPES_WOMEN = new Set(["abaya", "open-abaya", "jalabiya", "embroidered-thobe", "takchita", "isdal", "kaftan", "shayla", "khimar", "niqab", "turban", "head-scarf", "djellaba", "farwa"]);
 
+/** Regional traditional dress (thobe, abaya, farwa…): suggested only to people who already wear it. */
+export const isTraditional = (typeId?: string) => !!typeId && (ARABIC_TYPES_MEN.has(typeId) || ARABIC_TYPES_WOMEN.has(typeId));
+
 const sets = { shoes: new Set(SHOES), socks: new Set(SOCKS), outer: new Set(OUTERWEAR), acc: new Set(ACCESSORIES) };
 
 function makes(b: Brand, cat: Category, typeId?: string): boolean {
