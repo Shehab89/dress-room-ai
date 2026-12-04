@@ -152,7 +152,7 @@ export default function MePage() {
                                 <button key={b} type="button" aria-pressed={profile.build === b}
                                     onClick={() => updateProfile({ build: profile.build === b ? undefined : b })}
                                     className={`relative rounded-2xl border-2 px-1 pt-2 pb-1.5 flex flex-col items-center gap-1 transition-colors ${active ? "border-[#FF7F50] bg-[#FF7F50]/5 text-[#1A2E4C]" : "border-transparent bg-[#F4F7F6] text-[#636E72]"}`}>
-                                    <BodyShape build={b} woman={profile.wear === "women"} className={`h-24 w-auto ${active ? "text-[#1A2E4C]" : "text-[#AEB7C2]"}`} />
+                                    <BodyShape build={b} woman={profile.wear === "women"} className={`h-24 w-auto transition-opacity ${active ? "" : "opacity-60"}`} />
                                     <span className="text-[11px] font-semibold leading-tight text-center">{t(`build.${b}`)}</span>
                                     {!profile.build && suggested?.build === b && (
                                         <span className="absolute -top-2 inset-x-0 mx-auto w-fit text-[9px] font-bold bg-[#FF7F50] text-white rounded-full px-1.5">{t("me.suggested")}</span>
