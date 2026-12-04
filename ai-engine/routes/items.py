@@ -1,10 +1,13 @@
 import json
 import logging
 
+import base64
+
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from core.image_utils import load_image, read_upload, to_jpeg
 from core.item_analysis import analyze_item
+from core.product_link import fetch_product
 
 logger = logging.getLogger(__name__)
 
@@ -37,3 +40,17 @@ def analyze(
     except Exception:
         logger.exception("Unexpected item analysis failure")
         raise HTTPException(status_code=500, detail="Something went wrong while reading your photo.")
+
+
+@router.post("/from-link")
+def from_link(url: str = Form(...)):
+    """Photo, name and brand of a product from its store link, for quick wardrobe entry."""
+    if len(url) > 2000:
+        raise HTTPException(status_code=400, detail="That link is too long.")
+    info, image_bytes = fetch_product(url)
+    jpeg = to_jpeg(load_image(image_bytes), quality=85)
+    return {
+        "title": info["title"],
+        "brand": info["brand"],
+        "image": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode(),
+    }

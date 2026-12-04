@@ -7,6 +7,7 @@ import { DEFAULT_PROFILE, today, type Item, type Profile } from "./wardrobe";
 import { dict, type Lang, type TKey } from "./i18n";
 import { arabicColorFor, typeName } from "./clothing-db";
 import type { PlanEvent } from "./events";
+import { formatMoney, guessRegion, type Region } from "./regions";
 
 interface Store {
     ready: boolean;
@@ -26,6 +27,10 @@ interface Store {
     events: PlanEvent[];
     saveEvents: (events: PlanEvent[]) => void;
     saveError: boolean;
+    /** Where the user shops: chosen under Me, or guessed from the city and browser. */
+    region: Region;
+    /** A budget in euros, shown in the user's local money ("240 ر.س", "€60"). */
+    money: (eur: number) => string;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -156,14 +161,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const resetAll = useCallback(() => {
         try { Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+        // Generated try-on pictures are kept on the device too: remove them as well.
+        if (typeof caches !== "undefined") void caches.delete("dr-tryon-v1").catch(() => {});
         setProfile(DEFAULT_PROFILE);
         setItems([]);
         setEvents([]);
     }, []);
 
+    const region = useMemo<Region>(
+        () => profile.region ?? guessRegion(profile.city?.name, typeof navigator !== "undefined" ? navigator.language : undefined),
+        [profile.region, profile.city?.name],
+    );
+    const money = useCallback((eur: number) => formatMoney(eur, region, lang), [region, lang]);
+
     const value = useMemo<Store>(() => ({
-        ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents,
-    }), [ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents]);
+        ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents, region, money,
+    }), [ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents, region, money]);
 
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

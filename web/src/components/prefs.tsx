@@ -5,6 +5,7 @@ import { Loader2, MapPin, Search } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { findCity, type Place } from "@/lib/weather";
 import type { HeadwearPref, StyleVibe, Wear } from "@/lib/wardrobe";
+import { REGIONS } from "@/lib/regions";
 import { Chip, Toggle } from "./ui-kit";
 
 const VIBES: StyleVibe[] = ["minimal", "classic", "street", "elegant", "sporty"];
@@ -37,6 +38,7 @@ export function StylePrefs() {
                 <p className="text-sm text-[#636E72] mt-2">{t("prefs.headwearHint")}</p>
             </fieldset>
             <Toggle checked={profile.modest} onChange={(modest) => updateProfile({ modest })} label={t("prefs.modest")} hint={t("prefs.modestHint")} />
+            <Toggle checked={!!profile.traditional} onChange={(traditional) => updateProfile({ traditional })} label={t(`prefs.traditional.${profile.wear}`)} hint={t("prefs.traditionalHint")} />
         </div>
     );
 }
@@ -85,15 +87,30 @@ export function CitySearch() {
     );
 }
 
+/** Which country they shop in: sets the currency and the stores "Find in stores" opens. */
+export function RegionPicker() {
+    const { t, profile, region, updateProfile } = useStore();
+    return (
+        <fieldset>
+            <legend className="font-semibold mb-1">{t("prefs.region")}</legend>
+            <p className="text-sm text-[#636E72] mb-2">{t("prefs.regionHint")}</p>
+            <div className="flex flex-wrap gap-2">
+                {REGIONS.map((r) => <Chip key={r} selected={region === r} onClick={() => updateProfile({ region: r })}>{t(`region.${r}`)}</Chip>)}
+            </div>
+            {!profile.region && <p className="text-xs text-[#636E72] mt-2">{t("prefs.regionGuessed")}</p>}
+        </fieldset>
+    );
+}
+
 export function BudgetSlider() {
-    const { t, profile, updateProfile } = useStore();
+    const { t, profile, updateProfile, money } = useStore();
     return (
         <div>
             <div className="flex items-baseline justify-between mb-2">
                 <label htmlFor="budget" className="font-semibold">{t("prefs.budget")}</label>
-                <span className="text-xl font-bold text-[#FF7F50]">€{profile.budget}</span>
+                <span className="text-xl font-bold text-[#FF7F50]">{money(profile.budget)}</span>
             </div>
-            <input id="budget" type="range" min={10} max={200} step={5} value={profile.budget}
+            <input id="budget" type="range" min={10} max={400} step={5} value={profile.budget}
                 onChange={(e) => updateProfile({ budget: Number(e.target.value) })} className="w-full accent-[#FF7F50] h-8" />
             <p className="text-sm text-[#636E72]">{t("prefs.budgetHint")}</p>
         </div>

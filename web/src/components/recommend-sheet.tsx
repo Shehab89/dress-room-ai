@@ -13,6 +13,7 @@ import Link from "next/link";
 
 const EMOJI: Record<EventType, string> = {
     work: "💼", interview: "🤝", dinner: "🍽️", party: "🎉", wedding: "💍", family: "🏡", religious: "🕊️", casual: "☕", sport: "🏃", travel: "✈️", other: "✨",
+    eid: "🌙", ramadan: "🏮", graduation: "🎓",
 };
 
 type Draft = Omit<PlanEvent, "id" | "source"> & { band?: TempBand };

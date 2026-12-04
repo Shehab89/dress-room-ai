@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CloudRain, Sparkles } from "lucide-react";
+import { Check, CloudRain, Sparkles, Vote } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Outfit } from "@/lib/stylist";
 import { ItemVisual } from "./item-visual";
@@ -16,11 +16,20 @@ export function OutfitOptions({ outfits, rain, chooseLabel, onChoose, chosenIds 
     onChoose: (o: Outfit) => void;
     chosenIds?: string[];
 }) {
-    const { t, label } = useStore();
+    const { t, label, lang } = useStore();
     const [index, setIndex] = useState(0);
     const [previewing, setPreviewing] = useState(false);
     const o = outfits[Math.min(index, outfits.length - 1)];
     if (!o) return null;
+    // Ask friends to vote: the options as a numbered list, sent to WhatsApp (or any app).
+    const askFriends = async (list: Outfit[]) => {
+        const sep = lang === "ar" ? " + " : " + ";
+        const text = [t("options.voteQuestion"), "", ...list.map((x, i) => `${i + 1}) ${x.items.filter((p) => p.category !== "socks").map((p) => label(p)).join(sep)}`), "", t("options.voteReply"), `Dress Room AI · ${window.location.origin}/`].join("\n");
+        try {
+            if (navigator.share) await navigator.share({ text });
+            else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+        } catch { /* closed */ }
+    };
     const isChosen = !!chosenIds && chosenIds.length === o.items.length && o.items.every((i) => chosenIds.includes(i.id));
 
     return (
@@ -55,6 +64,11 @@ export function OutfitOptions({ outfits, rain, chooseLabel, onChoose, chosenIds 
                 )}
                 <Button variant="outline" className="px-4 text-sm" onClick={() => setPreviewing(true)}><Sparkles className="w-4 h-4" />{t("today.seeOnMe")}</Button>
             </div>
+            {outfits.length > 1 && (
+                <button type="button" onClick={() => askFriends(outfits)} className="w-full flex items-center justify-center gap-2 min-h-11 rounded-full text-sm font-semibold text-[#128C7E] bg-[#25D366]/10 hover:bg-[#25D366]/20">
+                    <Vote className="w-4 h-4" />{t("options.askVote")}
+                </button>
+            )}
             <PreviewSheet open={previewing} onClose={() => setPreviewing(false)} items={o.items} />
         </div>
     );

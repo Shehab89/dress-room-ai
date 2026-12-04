@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ExternalLink, Ruler, Sparkles, Thermometer, Wand2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { findInStoresUrl, sellUrl } from "@/lib/catalog";
+import { findInStores, sellLink } from "@/lib/catalog";
 import { completeOutfitIdeas, gapIdeas, type StylistNote } from "@/lib/gaps";
 import { material } from "@/lib/clothing-db";
 import { MOODS, seasonBand, tempBand, unworn, type Mood, type TempBand } from "@/lib/stylist";
@@ -13,7 +13,7 @@ import { ItemVisual } from "@/components/item-visual";
 import { Card, Chip, buttonClass } from "@/components/ui-kit";
 
 export default function ShopPage() {
-    const { t, label, lang, items, profile } = useStore();
+    const { t, label, lang, items, profile, region, money } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
     const [occasion, setOccasion] = useState<Occasion>("everyday");
     const [mood, setMood] = useState<Mood | undefined>();
@@ -26,7 +26,7 @@ export default function ShopPage() {
         getWeather(profile.city, ctrl.signal).then((w) => setTemp(w.feelsC)).catch(() => {});
         return () => ctrl.abort();
     }, [profile.city]);
-    const band: TempBand = temp !== null ? tempBand(temp) : seasonBand();
+    const band: TempBand = temp !== null ? tempBand(temp) : seasonBand(new Date(), profile.city?.lat);
     // Stylist first: what your own best outfits are missing, then pieces that open up new outfits.
     const ideas = useMemo(() => {
         const complete = completeOutfitIdeas(items, profile, band, occasion, mood);
@@ -48,7 +48,7 @@ export default function ShopPage() {
         <div className="space-y-5">
             <div>
                 <h1 className="text-2xl sm:text-3xl font-bold">{t("shop.title")}</h1>
-                <p className="text-[#636E72] mt-1">{t("shop.subtitle", { budget: profile.budget })}</p>
+                <p className="text-[#636E72] mt-1">{t("shop.subtitle", { budget: money(profile.budget) })}</p>
                 <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold bg-white rounded-full px-3 py-1.5 border border-[#1A2E4C]/10">
                     <Thermometer className="w-4 h-4 text-[#FF7F50]" />
                     {temp !== null && profile.city
@@ -121,7 +121,7 @@ export default function ShopPage() {
                             </dl>
                             {brands.length > 0 && (
                                 <p className="text-xs text-[#636E72] -mt-2">
-                                    {brands[0].owned ? t("shop.brandOwned", { brand: brands[0].brand.name }) : t("shop.brandTier", { budget: profile.budget })}
+                                    {brands[0].owned ? t("shop.brandOwned", { brand: brands[0].brand.name }) : t("shop.brandTier", { budget: money(profile.budget) })}
                                     {size?.fromBrand ? ` ${t("shop.sizeFromBrand", { brand: brands[0].brand.name })}` : !size ? ` ${t("shop.noSize")}` : ""}
                                     {brands[1] ? ` ${t("shop.alsoTry", { brand: brands[1].brand.name })}` : ""}
                                 </p>
@@ -141,14 +141,27 @@ export default function ShopPage() {
                                 </div>
                             )}
 
-                            <a href={findInStoresUrl(item, profile.budget, brands[0]?.brand.name)} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "mt-auto w-full")}>
-                                {t("shop.find")} <ExternalLink className="w-4 h-4" />
-                            </a>
+                            {(() => {
+                                const [first, ...more] = findInStores(item, region, lang, profile.budget, brands[0]?.brand.name, lang === "ar" ? label(item) : undefined);
+                                return (
+                                    <div className="mt-auto space-y-2">
+                                        <a href={first.url} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "w-full")}>
+                                            {t("shop.findIn", { store: first.name })} <ExternalLink className="w-4 h-4" />
+                                        </a>
+                                        {more.length > 0 && (
+                                            <p className="flex flex-wrap items-center gap-2 text-xs text-[#636E72]">
+                                                {t("shop.orIn")}
+                                                {more.map((s) => <a key={s.store} href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#1A2E4C] underline underline-offset-2">{s.name}</a>)}
+                                            </p>
+                                        )}
+                                    </div>
+                                );
+                            })()}
                         </Card>
                     </li>
                 ))}
             </ul>
-            {ideas.length > 0 && <p className="text-xs text-[#636E72] text-center">{t("shop.realNote", { budget: profile.budget })}</p>}
+            {ideas.length > 0 && <p className="text-xs text-[#636E72] text-center">{t("shop.realNote", { budget: money(profile.budget) })}</p>}
 
             {toSell.length > 0 && (
                 <Card className="space-y-3">
@@ -159,7 +172,7 @@ export default function ShopPage() {
                             <li key={i.id} className="flex items-center gap-3">
                                 <ItemVisual item={i} compact className="w-12 h-14 rounded-xl" />
                                 <span className="flex-1 text-sm font-semibold">{label(i)}</span>
-                                <a href={sellUrl(label(i))} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "!min-h-10 text-sm")}>{t("sell.cta")}</a>
+                                <a href={sellLink(label(i), region).url} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "!min-h-10 text-sm")}>{t("sell.ctaOn", { site: sellLink(label(i), region).name })}</a>
                             </li>
                         ))}
                     </ul>

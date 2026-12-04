@@ -17,7 +17,7 @@ MAX_GARMENTS = 6
 # Sync endpoint: the outbound HTTP call is blocking, so it runs in the thread pool.
 @router.post("/generate")
 def process_virtual_tryon(
-    file: UploadFile = File(...),
+    file: UploadFile | None = File(None),
     garment_prompt: str = Form(...),
     garments: list[UploadFile] = File(default=[]),
     person: str = Form(""),
@@ -40,7 +40,8 @@ def process_virtual_tryon(
         )
 
     # Normalise to an upright, reasonably sized JPEG; the engine expects JPEG.
-    image_bytes = to_jpeg(load_image(read_upload(file)))
+    # No photo of the user: show the outfit on a faceless mannequin with their build.
+    image_bytes = to_jpeg(load_image(read_upload(file))) if file is not None else None
     if len(garments) > MAX_GARMENTS:
         raise HTTPException(status_code=400, detail=f"Too many garment photos (max {MAX_GARMENTS}).")
     garment_bytes = [to_jpeg(load_image(read_upload(g))) for g in garments]

@@ -55,13 +55,14 @@ export async function analyzeBody(photo: Blob, signal?: AbortSignal): Promise<Bo
 }
 
 export async function generateTryOn(
-    photo: Blob,
+    photo: Blob | null,
     garmentPrompt: string,
     signal?: AbortSignal,
     extra: { garments?: Blob[]; person?: string; gender?: string; variant?: number } = {},
 ): Promise<Blob> {
     const form = new FormData();
-    form.append("file", photo, "photo.jpg");
+    // No photo: the engine shows the outfit on a faceless mannequin with the person's build.
+    if (photo) form.append("file", photo, "photo.jpg");
     form.append("garment_prompt", garmentPrompt);
     extra.garments?.forEach((g, i) => form.append("garments", g, `garment-${i}.jpg`));
     if (extra.person) form.append("person", extra.person);
@@ -88,4 +89,12 @@ export async function analyzeItem(photo: Blob, lang: "en" | "ar", signal?: Abort
     form.append("lang", lang);
     const response = await post("/api/items/analyze", form, signal);
     return (await response.json()).data as ItemAnalysis;
+}
+
+/** Photo, name and brand of a product from its store link (quick wardrobe entry). */
+export async function productFromLink(url: string, signal?: AbortSignal): Promise<{ title: string | null; brand: string | null; image: string }> {
+    const form = new FormData();
+    form.append("url", url);
+    const response = await post("/api/items/from-link", form, signal);
+    return response.json();
 }

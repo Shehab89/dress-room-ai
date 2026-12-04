@@ -7,9 +7,11 @@ import { CATEGORIES, daysSince, type Category, type Item } from "@/lib/wardrobe"
 import { ItemVisual } from "@/components/item-visual";
 import { Button, Card, Chip } from "@/components/ui-kit";
 import { AddItemsSheet, EditItemSheet } from "@/components/item-editor";
+import { WardrobeReportCard } from "@/components/wardrobe-report";
+import { costPerWear } from "@/lib/report";
 
 export default function WardrobePage() {
-    const { t, label, items } = useStore();
+    const { t, label, items, money } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<Item | null>(null);
@@ -36,6 +38,8 @@ export default function WardrobePage() {
                 <Button variant="accent" onClick={() => setAdding(true)}><Plus className="w-5 h-5" />{t("wardrobe.add")}</Button>
             </div>
 
+            <WardrobeReportCard />
+
             {items.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
                     <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("wardrobe.all")}</Chip>
@@ -59,6 +63,7 @@ export default function WardrobePage() {
                 <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                     {shown.map((i) => {
                         const last = daysSince(i.wornDates[0]);
+                        const cpw = costPerWear(i);
                         return (
                             <li key={i.id}>
                                 <button type="button" onClick={() => setEditing(i)} className="w-full text-start group">
@@ -69,6 +74,7 @@ export default function WardrobePage() {
                                         {i.brand || i.size ? " · " : ""}
                                         {last === null ? t("wardrobe.neverWorn") : last === 0 ? t("wardrobe.wornToday") : last === 1 ? t("wardrobe.wornYesterday") : t("wardrobe.wornAgo", { n: last })}
                                     </p>
+                                    {cpw !== null && <p className="text-xs font-semibold text-emerald-700">{t("wardrobe.perWear", { price: money(cpw), n: i.wornDates.length })}</p>}
                                 </button>
                             </li>
                         );

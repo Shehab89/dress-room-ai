@@ -89,7 +89,7 @@ def _plain(piece: str) -> str:
     return piece[len(SHOES_TAG):].strip() if _is_shoes(piece) else piece
 
 
-def _feet_rule(pieces: list[str], n_garments: int) -> str:
+def _feet_rule(pieces: list[str], n_garments: int, first: int = 2) -> str:
     """A rule just for the feet: image models copy clothes well but often invent shoes."""
     for i, piece in enumerate(pieces):
         if not _is_shoes(piece):
@@ -97,7 +97,7 @@ def _feet_rule(pieces: list[str], n_garments: int) -> str:
         shoe = _plain(piece)
         if i < n_garments:
             return (
-                f"- FEET: the only footwear is the {shoe} shown in image {i + 2}. Both feet wear that exact pair: "
+                f"- FEET: the only footwear is the {shoe} shown in image {i + first}. Both feet wear that exact pair: "
                 "same colour, shape, toe, sole colour and thickness, laces or straps, heel height and logo placement. "
                 "Before finishing, compare the shoes with that image and fix any difference. Both shoes fully visible.\n"
             )
@@ -110,6 +110,7 @@ def _feet_rule(pieces: list[str], n_garments: int) -> str:
 
 def build_tryon_instruction(
     garment_prompt: str, person: str = "", n_garments: int = 0, gender: str = "", variant: int = 0,
+    mannequin: bool = False,
 ) -> str:
     """Instruction for a full-length, standing "model shot" of the user in the outfit.
 
@@ -117,26 +118,48 @@ def build_tryon_instruction(
     garments, in the same order as the first pieces listed in `garment_prompt`
     (pieces separated by ";"). Each garment image is sent right after a label
     naming it, so the model can't mix them up.
+
+    With `mannequin`, there is no photo of the user: the outfit is shown on a
+    faceless mannequin with their body shape, for people who'd rather not share
+    a photo. The garment images then start at image 1.
     """
+    first = 1 if mannequin else 2
     pieces = _split_outfit(garment_prompt)
     listed = "\n".join(
-        f"- {_plain(piece)}" + (f" (exactly as in image {i + 2})" if i < n_garments else "")
+        f"- {_plain(piece)}" + (f" (exactly as in image {i + first})" if i < n_garments else "")
         for i, piece in enumerate(pieces)
     )
-    who = f" About the person: {person}." if person else ""
-    feet = _feet_rule(pieces, n_garments)
+    feet = _feet_rule(pieces, n_garments, first)
     pose, setting = shot_for(variant, gender)
-    return (
-        "Virtual try-on. Image 1 is the person to dress." + who + "\n"
-        f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
+    copy_rules = (
         "Strict rules:\n"
         "- Every piece that has a reference image must be copied from that image: the same colour, "
         "shade, pattern, print, logo, stitching, buttons, fabric, sole and cut. Do not redesign, "
         "restyle or 'improve' anything.\n"
-        "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
-        "the shoes, socks or clothes the person wears in image 1.\n"
         + feet +
         "- Do not add any garment, layer, bag, belt, hat, jewellery or accessory that is not listed.\n"
+    )
+    if mannequin:
+        build = f" Its body: {person}." if person else ""
+        return (
+            "Fashion lookbook photo of an outfit on a mannequin." + build + "\n"
+            "The mannequin is a realistic, full-size fashion mannequin with a smooth, matte, featureless head "
+            "(no face, no eyes, no hair) and natural, realistic body proportions that match the body described, "
+            "including weight, belly, hips, shoulder width and height. Never make it slimmer or taller.\n"
+            f"It wears exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
+            + copy_rules +
+            "- Each garment fits the way it would on that body and in its stated fit, with realistic drape.\n"
+            f"Photo: the mannequin standing {pose.split(',')[0]}. Setting: {setting}. Whole figure visible from "
+            "head to shoes, never cropped. Polished, professional quality, sharp focus, photorealistic, "
+            "no text or watermark. Portrait 3:4 framing."
+        )
+    who = f" About the person: {person}." if person else ""
+    return (
+        "Virtual try-on. Image 1 is the person to dress." + who + "\n"
+        f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
+        + copy_rules +
+        "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
+        "the shoes, socks or clothes the person wears in image 1.\n"
         "- Keep the person's face, hair, skin tone and age exactly as in image 1.\n"
         "- Body: keep their real body exactly. Same weight, belly, hips, arm and leg thickness, shoulder width "
         "and height as in image 1 and the description. If they are heavy-set, short, tall, broad or slim, show "
@@ -278,7 +301,7 @@ def image_part(jpeg: bytes) -> dict:
 
 
 def generate_virtual_tryon(
-    user_image_bytes: bytes,
+    user_image_bytes: bytes | None,
     garment_prompt: str,
     garment_images: list[bytes] | None = None,
     person: str = "",
@@ -287,19 +310,21 @@ def generate_virtual_tryon(
 ) -> tuple[bytes, str]:
     """Full-length photo of the user wearing the outfit (all inputs JPEG bytes).
 
+    Without a photo of the user (`user_image_bytes` is None), the outfit is shown
+    on a faceless mannequin with their body shape.
     Returns the generated image bytes and their media type.
     """
     garment_images = garment_images or []
     pieces = _split_outfit(garment_prompt)
-    parts = [
-        {"text": build_tryon_instruction(garment_prompt, person, len(garment_images), gender, variant)},
-        {"text": "Image 1: the person."},
-        image_part(user_image_bytes),
-    ]
+    mannequin = user_image_bytes is None
+    first = 1 if mannequin else 2
+    parts = [{"text": build_tryon_instruction(garment_prompt, person, len(garment_images), gender, variant, mannequin)}]
+    if not mannequin:
+        parts += [{"text": "Image 1: the person."}, image_part(user_image_bytes)]
     for i, g in enumerate(garment_images):
         piece = pieces[i] if i < len(pieces) else "garment"
         where = " on both feet" if _is_shoes(piece) else ""
-        parts += [{"text": f"Image {i + 2}: the exact {_plain(piece)} to wear{where}."}, image_part(g)]
+        parts += [{"text": f"Image {i + first}: the exact {_plain(piece)} to wear{where}."}, image_part(g)]
     logger.info(
         "Try-on: %d pieces, %d photos, shoes %s",
         len(pieces), len(garment_images),

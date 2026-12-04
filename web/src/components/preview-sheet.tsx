@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles } from "lucide-react";
+import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles, UserRound } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { generateTryOn, AiEngineError } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
-import { personSummary } from "@/lib/sizes";
+import { fullness, inferShape, personSummary } from "@/lib/sizes";
+import { BodyShape } from "./body-shape";
 import type { Item } from "@/lib/wardrobe";
 import { Button, Sheet, buttonClass } from "./ui-kit";
 
@@ -48,6 +49,9 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     const [fromCache, setFromCache] = useState(false);
     const abortRef = useRef<AbortController | null>(null);
     const lastVariant = useRef(0);
+    // No photo of themselves: show the outfit on a faceless mannequin with their build.
+    const [mannequin, setMannequin] = useState(false);
+    const noFace = mannequin || !profile.photo;
     const blobRef = useRef<Blob | null>(null);
 
     useEffect(() => () => abortRef.current?.abort(), []);
@@ -61,7 +65,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     };
 
     const generate = async (fresh = false) => {
-        if (!profile.photo) return;
+        if (!profile.photo && !mannequin) return;
         abortRef.current?.abort();
         const ctrl = new AbortController();
         abortRef.current = ctrl;
@@ -77,7 +81,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
             const prompt = ordered.map((i) => (i.category === "shoes" ? `shoes: ${describe(i)}` : describe(i))).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
             const person = personSummary(profile, wardrobe);
             const gender = profile.wear === "all" ? "" : profile.wear;
-            const key = await lookKey([profile.photo, prompt, person, gender, ...withPhoto.map((i) => i.photo!)]);
+            const key = await lookKey([noFace ? "mannequin" : profile.photo!, prompt, person, gender, ...withPhoto.map((i) => i.photo!)]);
             let blob = fresh ? null : await cachedLook(key);
             if (blob) setFromCache(true);
             else {
@@ -86,7 +90,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                 // shot, and "Try again" picks a new one.
                 const variant = fresh || !key ? (lastVariant.current + 1 + Math.floor(Math.random() * 5)) % 48 : parseInt(key.slice(-6), 16) % 48;
                 lastVariant.current = variant;
-                blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal, { garments, person, gender, variant });
+                blob = await generateTryOn(noFace ? null : await dataUrlToBlob(profile.photo!), prompt, ctrl.signal, { garments, person, gender, variant });
                 await keepLook(key, blob);
             }
             if (ctrl.signal.aborted) return;
@@ -125,17 +129,20 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         <Sheet open={open} onClose={close} title={t("preview.title")} closeLabel={t("common.close")}>
             <div className="space-y-4">
                 <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
-                {!profile.photo ? (
+                {!profile.photo && !mannequin ? (
                     <>
                         <p className="text-[#636E72]">{t("preview.needPhoto")}</p>
                         <Button className="w-full" onClick={() => fileRef.current?.click()}><ImagePlus className="w-5 h-5" />{t("preview.addPhoto")}</Button>
-                        <p className="text-xs text-[#636E72]">{t("preview.privacy")}</p>
+                        <Button variant="outline" className="w-full" onClick={() => setMannequin(true)}><UserRound className="w-5 h-5" />{t("preview.mannequin")}</Button>
+                        <p className="text-xs text-[#636E72]">{t("preview.privacy")} {t("preview.mannequinHint")}</p>
                     </>
                 ) : (
                     <>
                         <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#F4F7F6]">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={result ?? profile.photo} alt={result ? t("preview.resultAlt") : t("preview.photoAlt")} className="w-full h-full object-cover" />
+                            {result || !noFace
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={result ?? profile.photo} alt={result ? t("preview.resultAlt") : t("preview.photoAlt")} className="w-full h-full object-cover" />
+                                : <div className="w-full h-full flex items-center justify-center"><BodyShape shape={profile.shape ?? inferShape(profile) ?? "rectangle"} woman={profile.wear !== "men"} full={fullness(profile)} className="h-4/5 w-auto opacity-80" /></div>}
                             {loading && (
                                 <div className="absolute inset-0 bg-white/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-center p-6">
                                     <Loader2 className="w-8 h-8 animate-spin text-[#FF7F50]" />
@@ -156,7 +163,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                             </>
                         ) : (
                             <div className="flex gap-3">
-                                <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={loading}>{t("preview.changePhoto")}</Button>
+                                <Button variant="outline" onClick={() => { setMannequin(false); fileRef.current?.click(); }} disabled={loading}>{noFace ? t("preview.addPhoto") : t("preview.changePhoto")}</Button>
                                 <Button variant="accent" className="flex-1" onClick={() => generate()} disabled={loading}><Sparkles className="w-4 h-4" />{t("preview.generate")}</Button>
                             </div>
                         )}

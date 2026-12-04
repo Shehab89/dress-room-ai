@@ -8,7 +8,7 @@ import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
 import { ageFrom, bmiOf, fullness, inferShape, usualSizes } from "@/lib/sizes";
 import { BodyShape } from "@/components/body-shape";
-import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
+import { BudgetSlider, CitySearch, RegionPicker, StylePrefs } from "@/components/prefs";
 import { Button, Card, buttonClass } from "@/components/ui-kit";
 import { SHAPES_FOR } from "@/lib/wardrobe";
 
@@ -201,6 +201,7 @@ export default function MePage() {
                     <p className="text-sm text-[#636E72] mb-3">{t("prefs.cityHint")}</p>
                     <CitySearch />
                 </div>
+                <RegionPicker />
                 <BudgetSlider />
             </Card>
 
@@ -233,7 +234,7 @@ export default function MePage() {
             <Card className="space-y-3">
                 <h2 className="text-lg font-bold">{t("me.data")}</h2>
                 <p className="text-sm text-[#636E72]">{t("me.dataBody")} <Link href="/privacy" className="underline font-semibold">{t("footer.privacy")}</Link></p>
-                <p className="text-sm text-[#636E72]"><Link href="/about" className="underline font-semibold">{t("footer.about")}</Link> · {t("about.builtBy")}</p>
+                <p className="text-sm text-[#636E72]"><Link href="/about" className="underline font-semibold">{t("footer.about")}</Link> · <Link href="/premium" className="underline font-semibold">{t("premium.premium")}</Link> · {t("about.builtBy")}</p>
                 <div className="flex flex-wrap gap-3">
                     <Button variant="outline" className={confirm ? "!border-red-500 !text-red-600" : ""} onClick={() => {
                         if (!confirm) { setConfirm(true); return; }

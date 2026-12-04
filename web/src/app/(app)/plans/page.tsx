@@ -4,7 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { CalendarCheck, CalendarPlus, ChevronDown, CloudRain, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useForecast } from "@/lib/use-forecast";
-import { addDays, eventContext, mergeCalendar, parseIcs, type PlanEvent } from "@/lib/events";
+import { addDays, EVENT_MOOD, eventContext, mergeCalendar, nextOccasionDate, parseIcs, READY_FOR, type EventType, type PlanEvent } from "@/lib/events";
+import { completeOutfitIdeasFor } from "@/lib/gaps";
+import { MissingPieces } from "@/components/missing-pieces";
 import { CalendarError, readGoogleCalendar } from "@/lib/google-calendar";
 import { MOODS, missingBasics, suggestOutfits } from "@/lib/stylist";
 import { newId } from "@/lib/wardrobe";
@@ -20,6 +22,8 @@ function EventCard({ e, open, onToggle }: { e: PlanEvent; open: boolean; onToggl
 
     const { ctx, tempC, rain, fromForecast } = eventContext(e, forecast, profile);
     const outfits = useMemo(() => (open ? suggestOutfits(items, ctx, 0, 3) : []), [open, items, ctx]);
+    // The shopping list for this occasion: what its best outfits are missing.
+    const missingFor = useMemo(() => (open ? completeOutfitIdeasFor(items, profile, ctx, 3) : []), [open, items, profile, ctx]);
     const chosenItems = (e.chosen ?? []).map((id) => items.find((i) => i.id === id)).filter((i) => !!i);
 
     return (
@@ -58,6 +62,7 @@ function EventCard({ e, open, onToggle }: { e: PlanEvent; open: boolean; onToggl
                                 if (e.date === addDays(0)) markWorn(ids);
                             }} />
                     ) : <p className="text-sm text-[#636E72]">{t("rec.none")}</p>}
+                    <MissingPieces ideas={missingFor} title={t("plans.shoppingList", { event: t(`event.${e.type}`) })} />
                     <button type="button" onClick={() => saveEvents(events.filter((x) => x.id !== e.id))} className="flex items-center gap-2 text-sm font-semibold text-[#636E72] hover:text-red-600">
                         <Trash2 className="w-4 h-4" />{t("plans.remove")}
                     </button>
@@ -107,6 +112,19 @@ export default function PlansPage() {
         setSyncing(false);
     };
 
+    // "Get me ready for Eid": adds the occasion to the plan (on its date when it's fixed) and opens it.
+    const readyFor = (type: EventType) => {
+        const { date, approx } = nextOccasionDate(type);
+        const existing = events.find((x) => x.type === type && x.date >= addDays(0));
+        if (existing) { setOpenId(existing.id); return; }
+        const ev: PlanEvent = {
+            id: newId(), title: t(`event.${type}`) + (approx ? ` (${t("plans.approxDate")})` : ""), date, time: type === "ramadan" ? "evening" : type === "travel" || type === "eid" ? "morning" : "afternoon",
+            type, setting: type === "travel" ? "outdoor" : "indoor", dressCode: null, mood: EVENT_MOOD[type], source: "manual",
+        };
+        saveEvents([...events, ev].sort((a, b) => a.date.localeCompare(b.date)));
+        setOpenId(ev.id);
+    };
+
     const dayLabel = (iso: string) =>
         iso === addDays(0) ? t("rec.today") : iso === addDays(1) ? t("rec.tomorrow")
             : new Date(`${iso}T12:00:00`).toLocaleDateString(lang === "ar" ? "ar" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -127,6 +145,12 @@ export default function PlansPage() {
                     {syncing ? t("plans.connecting") : googleLinked ? t("plans.syncGoogle") : t("plans.connectGoogle")}
                 </Button>
                 <input ref={fileRef} type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => importIcs(e.target.files?.[0])} />
+            </div>
+            <div>
+                <p className="text-sm font-bold mb-2">{t("plans.readyFor")}</p>
+                <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+                    {READY_FOR.map((type) => <Chip key={type} selected={false} onClick={() => readyFor(type)}>{t(`event.${type}`)}</Chip>)}
+                </div>
             </div>
             <p className="text-xs text-[#636E72]">{t("plans.googlePrivacy")}</p>
             <div className="flex flex-wrap gap-x-4 gap-y-2">

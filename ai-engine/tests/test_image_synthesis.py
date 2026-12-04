@@ -207,3 +207,16 @@ def test_tryon_shots_vary_by_variant():
     b = build_tryon_instruction("black dress", "", 0, "women", 1)
     assert a != b and SETTINGS[0] in a and SETTINGS[3] in b
     assert "Whole body visible" in b
+
+
+def test_mannequin_mode_has_no_person_photo():
+    from unittest.mock import patch
+    from core import image_synthesis
+    with patch.object(image_synthesis, "_call_image_model", return_value=(b"x", "image/png")) as call:
+        image_synthesis.generate_virtual_tryon(None, "shoes: white sneakers; navy jeans", [b"S"], "man, 180 cm, heavy-set", "men")
+    parts = call.call_args.args[0]
+    text = parts[0]["text"]
+    assert "featureless head" in text and "Never make it slimmer" in text
+    assert "Image 1 is the person" not in text
+    assert "FEET: the only footwear is the white sneakers shown in image 1" in text
+    assert parts[1]["text"].startswith("Image 1: the exact white sneakers")

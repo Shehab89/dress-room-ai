@@ -7,6 +7,7 @@ import { ArrowRight, Camera, ChevronDown, CloudSun, Lock, Ruler, ShoppingBag, Sp
 import { useStore } from "@/lib/store";
 import { BrandLogo } from "@/components/brand-logo";
 import { LangToggle } from "@/components/lang-toggle";
+import { WaitlistForm } from "@/components/waitlist-form";
 import { SiteFooter } from "@/components/site-footer";
 import { ItemVisual } from "@/components/item-visual";
 import { buttonClass } from "@/components/ui-kit";
@@ -156,6 +157,13 @@ export default function LandingPage() {
                         ))}
                     </div>
                 </div>
+            </section>
+
+            <section className="bg-[#1A2E4C] text-white py-16 px-4 sm:px-6 text-center space-y-4">
+                <h2 className="text-2xl sm:text-3xl font-bold" style={{ fontFamily: "var(--font-heading)" }}>{t("waitlist.title")}</h2>
+                <p className="text-white/75 max-w-xl mx-auto">{t("waitlist.body")}</p>
+                <WaitlistForm interest="waitlist" dark />
+                <p className="text-sm"><Link href="/premium" className="underline text-[#FFB59A] font-semibold">{t("waitlist.premiumLink")}</Link></p>
             </section>
 
             <section className="py-20 px-4 sm:px-6 text-center">

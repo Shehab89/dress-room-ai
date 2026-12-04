@@ -42,7 +42,7 @@ export interface StylistNote {
     piece?: Item;
 }
 
-type ShopProfile = Pick<Profile, "wear" | "modest" | "headwear" | "budget">;
+type ShopProfile = Pick<Profile, "wear" | "modest" | "headwear" | "budget" | "traditional">;
 
 // Fabrics a stylist picks for each kind of weather, and ones to avoid.
 const GOOD_FABRIC: Record<TempBand, string[]> = {
@@ -107,7 +107,8 @@ function alreadyHas(cand: Item, items: Item[]): boolean {
 
 const fitsWearer = (g: GarmentType, wear: Profile["wear"]) => g.for === "all" || wear === "all" || g.for === wear;
 /** Keep suggestions general: traditional dress only for people who already own some. */
-const suggestable = (g: GarmentType, items: Item[]) => !isTraditional(g.id) || items.some((i) => isTraditional(i.type));
+const suggestable = (g: GarmentType, items: Item[], profile: ShopProfile) =>
+    !isTraditional(g.id) || !!profile.traditional || items.some((i) => isTraditional(i.type));
 
 function candidate(g: GarmentType, color: ColorId): Item {
     return {
@@ -154,7 +155,7 @@ export function gapIdeas(
     // Cheap first pass: weather-appropriate pieces that combine with something today.
     const all: GapIdea[] = [];
     for (const g of GARMENT_TYPES) {
-        if (!fitsWearer(g, profile.wear) || !suggestable(g, items)) continue;
+        if (!fitsWearer(g, profile.wear) || !suggestable(g, items, profile)) continue;
         if (g.cat === "headwear" && profile.headwear === "never") continue;
         for (const color of g.colors ?? IDEA_COLORS) {
             if (color === "denim" && g.material !== "denim") continue;
@@ -219,6 +220,15 @@ export function gapIdeas(
     return picked;
 }
 
+// What a stylist pairs with a thobe or kandura (men) or an abaya (women): leather sandals or
+// loafers rather than trainers, a watch, and a shemagh or ghutra in cooler weather.
+const WITH_TRADITIONAL = new Set(["arabic-sandals", "loafers", "leather-sandals", "watch", "shemagh", "ghutra", "bisht", "ballet-flats", "block-heels", "mules", "handbag", "clutch"]);
+function traditionalPairing(item: Item, rest: Item[]): number {
+    if (!rest.some((i) => isTraditional(i.type))) return 0;
+    if (WITH_TRADITIONAL.has(item.type ?? "")) return 3;
+    return item.category === "shoes" && /sneaker|trainer|running|boot/.test(item.type ?? "") ? -3 : 0;
+}
+
 /** Everything this outfit lacks to be perfect, most important first, with the piece each would replace. */
 function whatsMissing(o: Item[], ctx: StyleContext, items: Item[]): { slot: Slot; weak?: Item }[] {
     const has = (c: Category) => o.some((i) => i.category === c);
@@ -248,8 +258,13 @@ export function completeOutfitIdeas(
     mood?: Mood,
     limit = 6,
 ): GapIdea[] {
+    return completeOutfitIdeasFor(items, profile, { band, ...occasionContext(occasion), mood, profile }, limit);
+}
+
+/** Same as completeOutfitIdeas, for a full style context (an event from Plans). */
+export function completeOutfitIdeasFor(items: Item[], profile: ShopProfile, ctx: StyleContext, limit = 3): GapIdea[] {
     if (!items.length) return [];
-    const ctx: StyleContext = { band, ...occasionContext(occasion), mood, profile };
+    const { band, mood } = ctx;
     const outfits = suggestOutfits(items, ctx, 0, limit + 2);
     const ideas: GapIdea[] = [];
     const usedTypes = new Set<string>();
@@ -266,7 +281,7 @@ export function completeOutfitIdeas(
         let best: Item | undefined;
         let bestScore = -Infinity;
         for (const g of GARMENT_TYPES) {
-            if (g.cat !== cat || !fitsWearer(g, profile.wear) || !suggestable(g, items) || usedTypes.has(g.id)) continue;
+            if (g.cat !== cat || !fitsWearer(g, profile.wear) || !suggestable(g, items, profile) || usedTypes.has(g.id)) continue;
             for (const color of g.colors ?? IDEA_COLORS) {
                 if (color === "denim" && (g.material !== "denim" || /jeans|denim/.test(g.id))) continue;
                 const item = candidate(g, color);
@@ -275,7 +290,7 @@ export function completeOutfitIdeas(
                 if (!suitsWeather(item, band) || !modestOk(item, profile.modest) || fabricScore(item, band) < 0) continue;
                 if (alreadyHas(item, items) || similarOwned(item, items).length) continue;
                 if (gap.weak && ctx.formality - gap.weak.formality >= 2 && item.formality <= gap.weak.formality) continue;
-                const score = colorFit(color, restColors, mood) + fabricScore(item, band) - off * 1.5
+                const score = colorFit(color, restColors, mood) + fabricScore(item, band) - off * 1.5 + traditionalPairing(item, rest)
                     + (outfitsUnlocked(item, items, profile.modest) > 0 ? 0.5 : 0) - IDEA_COLORS.indexOf(color) * 0.02
                     - (usedColors.get(color) ?? 0) * 1.2;
                 if (score > bestScore) { bestScore = score; best = item; }

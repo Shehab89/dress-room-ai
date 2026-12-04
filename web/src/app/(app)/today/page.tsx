@@ -46,7 +46,8 @@ export default function TodayPage() {
         return () => ctrl.abort();
     }, [profile.city]);
 
-    const effectiveBand = weather && !bandTouched ? tempBand(weather.feelsC) : band;
+    // Live weather first; before the user picks a band, the season where they live.
+    const effectiveBand = weather && !bandTouched ? tempBand(weather.feelsC) : bandTouched ? band : seasonBand(new Date(), profile.city?.lat);
 
     const missing = missingBasics(items, profile.modest);
     const outfits = useMemo(

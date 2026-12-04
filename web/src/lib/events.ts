@@ -5,19 +5,37 @@ import type { Level, Profile } from "./wardrobe";
 import type { DayForecast } from "./weather";
 
 export type EventType =
-    | "work" | "interview" | "dinner" | "party" | "wedding" | "family" | "sport" | "travel" | "casual" | "religious" | "other";
+    | "work" | "interview" | "dinner" | "party" | "wedding" | "family" | "sport" | "travel" | "casual" | "religious"
+    | "eid" | "ramadan" | "graduation" | "other";
 
-export const EVENT_TYPES: EventType[] = ["work", "interview", "dinner", "party", "wedding", "family", "religious", "casual", "sport", "travel", "other"];
+export const EVENT_TYPES: EventType[] = ["work", "interview", "dinner", "party", "wedding", "eid", "ramadan", "graduation", "family", "religious", "casual", "sport", "travel", "other"];
+
+/** "Get me ready for…": the big occasions people buy clothes for, with a suggested date when it's fixed. */
+export const READY_FOR: EventType[] = ["eid", "ramadan", "wedding", "graduation", "interview", "travel"];
+
+// Approximate dates (the exact day follows the moon sighting).
+const SEASON_DATES: Partial<Record<EventType, string[]>> = {
+    ramadan: ["2027-02-08", "2028-01-28", "2029-01-16"],
+    eid: ["2027-03-10", "2027-05-16", "2028-02-27", "2028-05-05", "2029-02-14", "2029-04-24"],
+};
+
+/** The next date for a seasonal occasion (Ramadan, Eid), or a week from today. */
+export function nextOccasionDate(type: EventType, todayIso = addDays(0)): { date: string; approx: boolean } {
+    const next = SEASON_DATES[type]?.find((d) => d >= todayIso);
+    return next ? { date: next, approx: true } : { date: addDays(7), approx: false };
+}
 
 /** Default dressiness per event type; the user's dress-code answer overrides it. */
 export const EVENT_FORMALITY: Record<EventType, Level> = {
-    work: 2, interview: 3, dinner: 2, party: 2, wedding: 3, family: 2, sport: 1, travel: 1, casual: 1, religious: 2, other: 1,
+    work: 2, interview: 3, dinner: 2, party: 2, wedding: 3, family: 2, sport: 1, travel: 1, casual: 1, religious: 2,
+    eid: 3, ramadan: 2, graduation: 3, other: 1,
 };
 
 /** Sensible feeling to aim for when the user hasn't said. */
 export const EVENT_MOOD: Record<EventType, Mood> = {
     work: "polished", interview: "polished", dinner: "polished", party: "standout", wedding: "polished",
-    family: "comfortable", sport: "comfortable", travel: "comfortable", casual: "comfortable", religious: "lowkey", other: "comfortable",
+    family: "comfortable", sport: "comfortable", travel: "comfortable", casual: "comfortable", religious: "lowkey",
+    eid: "polished", ramadan: "lowkey", graduation: "polished", other: "comfortable",
 };
 
 export type TimeOfDay = "morning" | "afternoon" | "evening";
@@ -46,8 +64,10 @@ export function eventTemp(f: DayForecast, time: TimeOfDay): number {
 }
 
 /** Rough seasonal fallback for dates beyond the 16-day forecast (northern Europe). */
-export function seasonalBand(date: string): TempBand {
+export function seasonalBand(date: string, lat?: number): TempBand {
     const m = Number(date.slice(5, 7));
+    // The Gulf, Egypt and North Africa: mild winters, hot the rest of the year.
+    if (lat !== undefined && Math.abs(lat) < 32) return m >= 11 || m <= 3 ? "mild" : "hot";
     if (m === 12 || m <= 2) return "cold";
     if (m <= 4 || m >= 10) return "cool";
     if (m === 7 || m === 8) return "mild";
@@ -57,7 +77,10 @@ export function seasonalBand(date: string): TempBand {
 const KEYWORDS: [EventType, RegExp][] = [
     ["interview", /interview|sollicitatie|مقابلة/i],
     ["wedding", /wedding|bruiloft|huwelijk|عرس|زفاف|خطوبة|engagement/i],
-    ["religious", /mosque|church|synagogue|temple|kerk|moskee|eid|christmas|kerst|مسجد|كنيسة|عيد|صلاة/i],
+    ["eid", /\beid\b|عيد الفطر|عيد الأضحى|^عيد$|العيد/i],
+    ["ramadan", /ramadan|iftar|suhoor|taraweeh|رمضان|إفطار|افطار|فطور|سحور|تراويح/i],
+    ["graduation", /graduation|diploma|uitreiking|تخرج|حفل التخرج/i],
+    ["religious", /mosque|church|synagogue|temple|kerk|moskee|christmas|kerst|مسجد|كنيسة|صلاة/i],
     ["party", /party|feest|birthday|verjaardag|borrel|drinks|حفلة|عيد ميلاد/i],
     ["dinner", /dinner|diner|lunch|brunch|date|restaurant|عشاء|غداء|مطعم/i],
     ["sport", /gym|run|football|voetbal|padel|tennis|yoga|hike|sport|swim|رياضة|نادي|جري/i],
@@ -123,12 +146,12 @@ export const addDays = (n: number) => new Date(Date.now() + n * 86_400_000).toIS
 export function eventContext(
     e: Pick<PlanEvent, "type" | "dressCode" | "mood" | "setting" | "date" | "time">,
     forecast: Record<string, DayForecast> | null,
-    profile: Pick<Profile, "modest" | "headwear">,
+    profile: Pick<Profile, "modest" | "headwear"> & { city?: Profile["city"] },
     bandOverride?: TempBand,
 ): { ctx: StyleContext; tempC: number | null; rain: boolean; fromForecast: boolean } {
     const day = forecast?.[e.date];
     const tempC = day ? eventTemp(day, e.time) : null;
-    const band = bandOverride ?? (tempC !== null ? tempBand(tempC) : seasonalBand(e.date));
+    const band = bandOverride ?? (tempC !== null ? tempBand(tempC) : seasonalBand(e.date, profile.city?.lat));
     return {
         ctx: { band, formality: eventFormality(e), purposeKey: `why.event.${e.type}`, mood: e.mood, setting: e.setting, profile },
         tempC,

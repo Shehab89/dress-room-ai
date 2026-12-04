@@ -1,5 +1,7 @@
 // Core types and reference data for the wardrobe stylist.
 
+import type { Region } from "./regions";
+
 export type Category = "top" | "bottom" | "dress" | "outer" | "shoes" | "socks" | "headwear" | "accessory";
 export const CATEGORIES: Category[] = ["top", "bottom", "dress", "outer", "shoes", "socks", "headwear", "accessory"];
 
@@ -75,6 +77,8 @@ export interface Item {
     name?: string;
     brand?: string;
     size?: string;
+    /** What it cost, in euros (entered in the user's local money). */
+    price?: number;
     /** How it's cut: slim, regular or loose / oversized. */
     fit?: Fit;
     photo?: string;
@@ -111,6 +115,10 @@ export interface Profile {
     vibes: StyleVibe[];
     city: { name: string; lat: number; lon: number } | null;
     budget: number; // max euros per item
+    /** Where they shop: currency and stores. Guessed from the city when not set. */
+    region?: Region;
+    /** Wears regional traditional dress (thobe, abaya, shemagh…), so it's suggested too. */
+    traditional?: boolean;
     photo?: string; // optional full-body photo for AI previews
     /** Optional, for the AI preview: age is worked out from it. */
     birthYear?: number;

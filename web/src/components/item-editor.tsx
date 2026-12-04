@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, ImagePlus, Loader2, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { Camera, ImagePlus, Link2, Loader2, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { AiEngineError, analyzeItem, cleanPhoto } from "@/lib/ai-engine";
+import { REGION_INFO } from "@/lib/regions";
+import { AiEngineError, analyzeItem, cleanPhoto, productFromLink } from "@/lib/ai-engine";
 import { applyAnalysis, toItem, type Draft } from "@/lib/item-ai";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
@@ -55,6 +56,19 @@ function SizeField({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => v
                     <option value="__other">{t("item.sizeOther")}</option>
                 </select>
             )}
+        </label>
+    );
+}
+
+/** What it cost, typed in local money and kept in euros, for "cost per wear". */
+function PriceField({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
+    const { t, lang, region } = useStore();
+    const info = REGION_INFO[region];
+    const shown = draft.price !== undefined ? Math.round(draft.price * info.perEuro) : "";
+    return (
+        <label className="text-sm font-semibold text-[#636E72]">{t("item.price", { currency: info.symbol[lang] })}
+            <input type="number" inputMode="decimal" min={0} value={shown} placeholder="0"
+                onChange={(e) => set({ price: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) / info.perEuro })} className={inputClass} />
         </label>
     );
 }
@@ -144,6 +158,7 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
                         <datalist id="brand-list">{brandList.map((b) => <option key={b.id} value={b.name} />)}</datalist>
                     </label>
                     <SizeField key={`${draft.id}-${draft.type ?? draft.category}`} draft={draft} set={set} />
+                    <PriceField draft={draft} set={set} />
                     {draft.category && !["shoes", "socks", "headwear", "accessory"].includes(draft.category) && (
                         <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.fit")}
                             <select value={draft.fit ?? ""} className={inputClass} onChange={(e) => set({ fit: (e.target.value || undefined) as Fit | undefined })}>
@@ -330,6 +345,26 @@ export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () =>
         void runAi(drafts, token);
     };
 
+    // Quick entry: paste the link of something bought online; its store photo, name
+    // and brand fill the draft, then the AI reads it like any photo.
+    const [link, setLink] = useState("");
+    const onLink = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!link.trim()) return;
+        setBusy(true); setError(null);
+        try {
+            const p = await productFromLink(link.trim());
+            const { dataUrl, color } = await processPhoto(await dataUrlToBlob(p.image));
+            const d: Draft = { ...blankDraft(dataUrl, color), name: p.title ?? undefined, brand: p.brand ?? undefined, ai: "reading" };
+            const token = ++run.current;
+            setQueue([d]); setIndex(0); setLink("");
+            void runAi([d], token);
+        } catch (err) {
+            setError(err instanceof AiEngineError && lang === "en" ? err.message : t("add.linkError"));
+        }
+        setBusy(false);
+    };
+
     const current = queue[index];
     const saveCurrent = () => {
         if (!current?.category) return;
@@ -358,6 +393,15 @@ export function AddItemsSheet({ open, onClose }: { open: boolean; onClose: () =>
                         </button>
                     </div>
                     <p className="text-sm text-[#636E72]">{t("add.tip")}</p>
+                    <form onSubmit={onLink} className="space-y-2">
+                        <label htmlFor="product-link" className="flex items-center gap-2 text-sm font-semibold"><Link2 className="w-4 h-4 text-[#FF7F50]" />{t("add.fromLink")}</label>
+                        <div className="flex gap-2">
+                            <input id="product-link" type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…"
+                                className="flex-1 min-w-0 min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" dir="ltr" />
+                            <Button type="submit" variant="outline" disabled={busy || !link.trim()}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : t("add.linkGo")}</Button>
+                        </div>
+                        <p className="text-xs text-[#636E72]">{t("add.linkHint")}</p>
+                    </form>
                     <Button variant="ghost" className="w-full" onClick={() => setQueue([blankDraft()])}>{t("add.noPhoto")}</Button>
                     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
                 </div>

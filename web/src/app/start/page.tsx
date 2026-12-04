@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { BrandLogo } from "@/components/brand-logo";
 import { LangToggle } from "@/components/lang-toggle";
 import { accountsEnabled, useAccount } from "@/lib/auth";
-import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
+import { BudgetSlider, CitySearch, RegionPicker, StylePrefs } from "@/components/prefs";
 import { Button } from "@/components/ui-kit";
 
 // Three short, skippable steps. Everything can be changed later under "Me".
@@ -67,6 +67,7 @@ export default function StartPage() {
                                         <p className="text-sm text-[#636E72] mb-3">{t("prefs.cityHint")}</p>
                                         <CitySearch />
                                     </div>
+                                    <RegionPicker />
                                     <BudgetSlider />
                                 </>
                             )}

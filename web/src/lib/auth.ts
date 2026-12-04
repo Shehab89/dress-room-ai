@@ -88,3 +88,14 @@ export function useAccount(): Account | null | undefined {
     }, []);
     return account;
 }
+
+/**
+ * Join the launch waitlist (or the Premium waitlist). Anyone can add an email;
+ * nobody can read the list through the public API. Joining twice is fine.
+ */
+export async function joinWaitlist(email: string, interest: "waitlist" | "premium", region: string, lang: "en" | "ar"): Promise<void> {
+    const { error } = await sb().from("waitlist").insert({ email: email.trim().toLowerCase(), interest, region, lang });
+    if (!error || error.code === "23505") return;
+    if (error.code === "23514") throw new AuthError("email");
+    throw new AuthError("generic");
+}

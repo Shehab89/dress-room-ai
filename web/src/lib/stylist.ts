@@ -5,6 +5,7 @@ import {
     type Category, type ColorId, type Item, type Level, type Occasion, type Profile,
 } from "./wardrobe";
 import { garmentType, material, pattern } from "./clothing-db";
+import { isTraditional } from "./brand-pick";
 
 export type TempBand = "cold" | "cool" | "mild" | "hot";
 
@@ -180,6 +181,8 @@ function rankOutfits(items: Item[], ctx: StyleContext, seed = 0, must?: Item): O
         let score = chosen.reduce((s, i) => s + itemScore(i, ctx), 0) / chosen.length;
         score += outfitColorScore(chosen.map((i) => i.color), ctx.mood);
         if (base.length === 2 && Math.abs(base[0].formality - base[1].formality) > 1) score -= 2;
+        // Eid, Ramadan and weddings: traditional dress, when they own it, is the natural first choice.
+        if (/\.(eid|ramadan|wedding)$/.test(ctx.purposeKey) && base.some((b) => isTraditional(b.type))) score += 2.5;
         if (needsOuter && !chosen.some((i) => i.category === "outer")) score -= 2;
         const busy = chosen.filter(isBusy).length;
         if (busy > 1) score -= 2.5;
@@ -241,6 +244,8 @@ export function suitsWeather(item: Item, band: TempBand): boolean {
     }
     if (item.category === "socks") return band === "cold" ? item.warmth >= 2 : band !== "hot" || item.warmth === 1;
     if (item.category === "accessory") return item.warmth < 3 || band === "cold" || band === "cool";
+    // A shemagh or ghutra is worn all year round.
+    if (item.category === "headwear" && isTraditional(item.type)) return true;
     if (item.category === "headwear") return band === "cold" ? item.warmth >= 2 : band === "hot" ? item.warmth === 1 : true;
     if (item.category === "outer") return band === "cold" ? item.warmth === 3 : band === "cool" ? item.warmth >= 2 : band === "mild" ? item.warmth <= 2 : false;
     const ideal = { cold: 3, cool: 2, mild: 2, hot: 1 }[band];
@@ -250,8 +255,10 @@ export function suitsWeather(item: Item, band: TempBand): boolean {
 }
 
 /** Today's season from the month, for when no city is set (northern hemisphere). */
-export function seasonBand(date = new Date()): TempBand {
+export function seasonBand(date = new Date(), lat?: number): TempBand {
     const m = date.getMonth();
+    // The Gulf, Egypt and North Africa: mild winters, hot the rest of the year.
+    if (lat !== undefined && Math.abs(lat) < 32) return m >= 10 || m <= 2 ? "mild" : "hot";
     return m === 11 || m <= 1 ? "cold" : m <= 3 || m >= 9 ? "cool" : m === 4 || m === 8 ? "mild" : "hot";
 }
 
