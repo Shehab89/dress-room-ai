@@ -47,6 +47,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     const [error, setError] = useState<string | null>(null);
     const [fromCache, setFromCache] = useState(false);
     const abortRef = useRef<AbortController | null>(null);
+    const lastVariant = useRef(0);
     const blobRef = useRef<Blob | null>(null);
 
     useEffect(() => () => abortRef.current?.abort(), []);
@@ -81,7 +82,11 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
             if (blob) setFromCache(true);
             else {
                 const garments = await Promise.all(withPhoto.map((i) => dataUrlToBlob(i.photo!)));
-                blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal, { garments, person, gender });
+                // A different pose and setting each time, like a lookbook: each outfit gets its own
+                // shot, and "Try again" picks a new one.
+                const variant = fresh || !key ? (lastVariant.current + 1 + Math.floor(Math.random() * 5)) % 48 : parseInt(key.slice(-6), 16) % 48;
+                lastVariant.current = variant;
+                blob = await generateTryOn(await dataUrlToBlob(profile.photo), prompt, ctrl.signal, { garments, person, gender, variant });
                 await keepLook(key, blob);
             }
             if (ctrl.signal.aborted) return;

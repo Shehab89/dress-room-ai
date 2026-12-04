@@ -25,13 +25,52 @@ MAX_ATTEMPTS = 2
 RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
+# Lookbook shots: each try-on picks one pose and one setting, so the pictures vary
+# like a real fashion shoot instead of the same studio photo every time.
 POSES = {
-    "women": "in an elegant feminine fashion-model pose: weight on one leg, hips slightly angled, "
-    "one hand relaxed at the hip or by the side, shoulders back, graceful and confident",
-    "men": "in a confident masculine fashion-model stance: feet shoulder-width apart, shoulders squared, "
-    "one hand relaxed or in a pocket",
-    "": "in a relaxed, confident fashion-model pose",
+    "women": [
+        "in an elegant feminine fashion-model pose: weight on one leg, hips slightly angled, one hand relaxed at the hip, "
+        "shoulders back, graceful and confident, facing the camera",
+        "mid-stride, walking towards the camera with a natural swing, skirt or coat moving slightly, a soft smile",
+        "turned three-quarters to the camera, looking over her shoulder towards the lens, one foot pointed forward",
+        "leaning lightly with one shoulder against a wall, ankles crossed, relaxed and chic",
+        "standing tall with one hand touching her hair or collar, the other relaxed, chin slightly raised, editorial look",
+        "standing with hands loosely clasped in front, gentle smile, looking slightly away from the camera, candid",
+    ],
+    "men": [
+        "in a confident masculine fashion-model stance: feet shoulder-width apart, shoulders squared, one hand in a pocket, facing the camera",
+        "mid-stride, walking towards the camera with a relaxed, confident gait",
+        "turned three-quarters to the camera, adjusting a cuff or watch, looking at the lens",
+        "leaning back against a wall with one foot crossed over the other, arms relaxed, easy-going",
+        "standing with both hands in pockets, weight on one leg, looking slightly off-camera, candid street-style",
+        "standing straight with arms crossed loosely, a calm half smile, strong but approachable",
+    ],
+    "": [
+        "in a relaxed, confident fashion-model pose, facing the camera",
+        "mid-stride, walking towards the camera",
+        "turned three-quarters to the camera, looking at the lens",
+        "leaning lightly against a wall, relaxed",
+    ],
 }
+
+SETTINGS = [
+    "a plain light-grey studio backdrop with soft, flattering studio light",
+    "a stylish city street with softly blurred shop fronts, natural daylight",
+    "minimal modern architecture with clean concrete and glass, soft daylight",
+    "a café terrace with warm tones, blurred in the background",
+    "a green park path with trees softly out of focus, gentle daylight",
+    "a bright, minimal interior with a large window and natural light",
+    "a rooftop at golden hour with warm, low sunlight and a soft city skyline",
+    "a warm beige studio backdrop with a soft shadow, editorial lighting",
+]
+
+
+def shot_for(variant: int, gender: str = "") -> tuple[str, str]:
+    """The pose and setting for one picture. Different variants give different shots."""
+    poses = POSES.get(gender, POSES[""])
+    v = abs(variant)
+    # Walk poses and settings at different steps so neighbouring variants differ in both.
+    return poses[v % len(poses)], SETTINGS[(v * 3) % len(SETTINGS)]
 
 
 def _split_outfit(garment_prompt: str) -> list[str]:
@@ -69,7 +108,9 @@ def _feet_rule(pieces: list[str], n_garments: int) -> str:
     return ""
 
 
-def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: int = 0, gender: str = "") -> str:
+def build_tryon_instruction(
+    garment_prompt: str, person: str = "", n_garments: int = 0, gender: str = "", variant: int = 0,
+) -> str:
     """Instruction for a full-length, standing "model shot" of the user in the outfit.
 
     The first image is the user. Any further images are photos of the user's own
@@ -84,6 +125,7 @@ def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: i
     )
     who = f" About the person: {person}." if person else ""
     feet = _feet_rule(pieces, n_garments)
+    pose, setting = shot_for(variant, gender)
     return (
         "Virtual try-on. Image 1 is the person to dress." + who + "\n"
         f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
@@ -103,11 +145,12 @@ def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: i
         "- Match their real build: shoulder width, chest, waist, height and leg length as given above and "
         "as seen in image 1. Each garment fits the way it would at their size and in its stated fit "
         "(slim, regular or loose), with realistic drape, sleeve and hem length.\n"
-        f"Photo: full-length, this same person standing upright, {POSES.get(gender, POSES[''])}, "
-        "facing the camera, whole body visible from the top of the head to the shoes, never sitting, never "
-        "cropped. Polished lookbook quality: flattering soft studio light, neat hair, subtle natural "
-        "retouching, garments steamed and crease-free, while the face stays clearly theirs. "
-        "Plain light studio background, sharp focus, photorealistic, no text or watermark. Portrait 3:4 framing."
+        f"Photo: a fashion lookbook shot of this same person {pose}. Setting: {setting}. "
+        "Whole body visible from the top of the head to the shoes, never sitting, never cropped. "
+        "Polished, professional quality: flattering light, neat hair, subtle natural retouching, garments "
+        "steamed and crease-free, while the face stays clearly theirs. The setting stays softly in the "
+        "background and never covers the outfit. Sharp focus on the person, photorealistic, no text or "
+        "watermark. Portrait 3:4 framing."
     )
 
 
@@ -240,6 +283,7 @@ def generate_virtual_tryon(
     garment_images: list[bytes] | None = None,
     person: str = "",
     gender: str = "",
+    variant: int = 0,
 ) -> tuple[bytes, str]:
     """Full-length photo of the user wearing the outfit (all inputs JPEG bytes).
 
@@ -248,7 +292,7 @@ def generate_virtual_tryon(
     garment_images = garment_images or []
     pieces = _split_outfit(garment_prompt)
     parts = [
-        {"text": build_tryon_instruction(garment_prompt, person, len(garment_images), gender)},
+        {"text": build_tryon_instruction(garment_prompt, person, len(garment_images), gender, variant)},
         {"text": "Image 1: the person."},
         image_part(user_image_bytes),
     ]

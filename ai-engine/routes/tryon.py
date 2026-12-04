@@ -22,6 +22,7 @@ def process_virtual_tryon(
     garments: list[UploadFile] = File(default=[]),
     person: str = Form(""),
     gender: str = Form(""),
+    variant: int = Form(0),
 ):
     """Full-length photo of the user, standing, wearing the outfit.
 
@@ -47,7 +48,7 @@ def process_virtual_tryon(
     gender = gender if gender in ("women", "men") else ""
 
     try:
-        content, media_type = generate_virtual_tryon(image_bytes, prompt, garment_bytes, person, gender)
+        content, media_type = generate_virtual_tryon(image_bytes, prompt, garment_bytes, person, gender, variant)
     except HTTPException:
         raise
     except Exception:

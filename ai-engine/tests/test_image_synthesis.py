@@ -53,7 +53,7 @@ def test_tryon_full_body_with_garment_photos_and_person():
     body = post.call_args.kwargs["json"]
     parts = body["contents"][0]["parts"]
     text = parts[0]["text"]
-    assert "standing" in text and "head to the shoes" in text and "never sitting" in text
+    assert "lookbook shot" in text and "head to the shoes" in text and "never sitting" in text
     assert "woman, about 30, 168 cm" in text
     assert "blue jeans (exactly as in image 2)" in text and "white T-shirt (exactly as in image 3)" in text
     assert "Never swap them for other shoes" in text and "nothing else" in text
@@ -197,3 +197,13 @@ def test_shoes_without_photo_stay_plain():
 def test_no_shoes_no_feet_rule():
     from core.image_synthesis import build_tryon_instruction
     assert "FEET" not in build_tryon_instruction("red dress")
+
+
+def test_tryon_shots_vary_by_variant():
+    from core.image_synthesis import SETTINGS, shot_for
+    shots = {shot_for(v, "women") for v in range(8)}
+    assert len(shots) == 8
+    a = build_tryon_instruction("black dress", "", 0, "women", 0)
+    b = build_tryon_instruction("black dress", "", 0, "women", 1)
+    assert a != b and SETTINGS[0] in a and SETTINGS[3] in b
+    assert "Whole body visible" in b
