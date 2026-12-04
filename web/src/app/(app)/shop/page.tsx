@@ -142,7 +142,7 @@ export default function ShopPage() {
                             )}
 
                             {(() => {
-                                const [first, ...more] = findInStores(item, region, lang, profile.budget, brands[0]?.brand.name, lang === "ar" ? label(item) : undefined);
+                                const [first, ...more] = findInStores(item, region, profile.budget, brands[0]?.brand.name);
                                 return (
                                     <div className="mt-auto space-y-2">
                                         <a href={first.url} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "w-full")}>
@@ -172,7 +172,7 @@ export default function ShopPage() {
                             <li key={i.id} className="flex items-center gap-3">
                                 <ItemVisual item={i} compact className="w-12 h-14 rounded-xl" />
                                 <span className="flex-1 text-sm font-semibold">{label(i)}</span>
-                                <a href={sellLink(label(i), region).url} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "!min-h-10 text-sm")}>{t("sell.ctaOn", { site: sellLink(label(i), region).name })}</a>
+                                <a href={sellLink(i, region).url} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "!min-h-10 text-sm")}>{t("sell.ctaOn", { site: sellLink(i, region).name })}</a>
                             </li>
                         ))}
                     </ul>

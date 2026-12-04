@@ -8,14 +8,14 @@ import { ItemVisual } from "./item-visual";
 
 /** A short shopping list: what's missing to make an outfit perfect, with a store link each. */
 export function MissingPieces({ ideas, title }: { ideas: GapIdea[]; title: string }) {
-    const { t, label, lang, profile, region } = useStore();
+    const { t, label, profile, region } = useStore();
     if (!ideas.length) return null;
     return (
         <div className="rounded-2xl bg-[#FFF4EE] p-3 space-y-3">
             <p className="flex items-center gap-2 text-sm font-bold text-[#C4542C]"><ShoppingBag className="w-4 h-4" />{title}</p>
             <ul className="space-y-2">
                 {ideas.map(({ item, missing, brands }) => {
-                    const store = findInStores(item, region, lang, profile.budget, brands[0]?.brand.name, lang === "ar" ? label(item) : undefined)[0];
+                    const store = findInStores(item, region, profile.budget, brands[0]?.brand.name)[0];
                     return (
                         <li key={item.id} className="flex items-center gap-3">
                             <ItemVisual item={item} compact className="w-12 h-14 rounded-xl shrink-0" />

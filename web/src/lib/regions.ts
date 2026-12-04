@@ -1,6 +1,8 @@
 // Where the user shops: the currency prices are shown in, and the real stores
 // "Find in stores" opens. Budgets are stored in euros and shown in local money.
 
+import type { QueryLang } from "./store-query";
+
 export type Region = "sa" | "ae" | "kw" | "qa" | "bh" | "om" | "eg" | "nl" | "be" | "de" | "other";
 export const REGIONS: Region[] = ["sa", "ae", "kw", "qa", "bh", "om", "eg", "nl", "be", "de", "other"];
 
@@ -75,12 +77,20 @@ const ZALANDO_HOST: Partial<Record<Region, string>> = { nl: "www.zalando.nl", be
 // can't link to reliably. The user lands on the store's real product pages.
 const siteSearch = (site: string, q: string) => `https://www.google.com/search?q=${encodeURIComponent(`site:${site} ${q}`)}`;
 
-/** The store's search page for a query, before any affiliate wrapping. */
-function storeSearchUrl(store: StoreId, region: Region, lang: "en" | "ar", q: string, budgetLocal: number): string {
-    const l = lang === "ar" ? "ar" : "en";
+/** The language a store's own search indexes its products in. Gulf and Egyptian
+ * stores list products in English (even on their Arabic pages); Zalando uses the
+ * country's language. Searches always use this, whatever language the app is in. */
+export function storeLanguage(store: StoreId, region: Region): QueryLang {
+    if (store === "zalando") return region === "de" ? "de" : "nl";
+    return "en";
+}
+
+/** The store's search page for a query, before any affiliate wrapping. Always the
+ * English storefront for Gulf stores, so the English query matches. */
+function storeSearchUrl(store: StoreId, region: Region, q: string, budgetLocal: number): string {
     switch (store) {
-        case "noon": return `https://www.noon.com/${NOON_PATH[region] ?? "saudi"}-${l}/search/?q=${encodeURIComponent(q)}`;
-        case "namshi": return siteSearch(`namshi.com/${NAMSHI_PATH[region] ?? "saudi"}-${l}`, q);
+        case "noon": return `https://www.noon.com/${NOON_PATH[region] ?? "saudi"}-en/search/?q=${encodeURIComponent(q)}`;
+        case "namshi": return siteSearch(`namshi.com/${NAMSHI_PATH[region] ?? "saudi"}-en`, q);
         case "sixthstreet": return siteSearch("6thstreet.com", q);
         case "ounass": return siteSearch(region === "sa" ? "ounass.com.sa" : region === "kw" ? "ounass.com.kw" : region === "qa" ? "ounass.qa" : "ounass.ae", q);
         case "jumia": return `https://www.jumia.com.eg/catalog/?q=${encodeURIComponent(q)}`;
@@ -108,12 +118,13 @@ export function withAffiliate(store: StoreId, url: string): string {
 
 export interface StoreLink { store: StoreId; name: string; url: string }
 
-/** Links to search real stores in the user's region for a query, best store first. */
-export function storeLinks(q: string, region: Region, lang: "en" | "ar", budgetEur: number): StoreLink[] {
+/** Links to search real stores in the user's region, best store first. `query`
+ * gives the search words in the store's own language. */
+export function storeLinks(query: (lang: QueryLang) => string, region: Region, budgetEur: number): StoreLink[] {
     const info = REGION_INFO[region];
     return info.stores.map((store) => ({
         store, name: STORE_NAMES[store],
-        url: withAffiliate(store, storeSearchUrl(store, region, lang, q, budgetEur * info.perEuro)),
+        url: withAffiliate(store, storeSearchUrl(store, region, query(storeLanguage(store, region)), budgetEur * info.perEuro)),
     }));
 }
 
