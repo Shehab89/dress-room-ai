@@ -79,8 +79,10 @@ export interface Item {
     size?: string;
     /** What it cost, in euros (entered in the user's local money). */
     price?: number;
-    /** How it's cut: slim, regular or loose / oversized. */
-    fit?: Fit;
+    /** How it's cut: skinny, slim, straight, wide, oversized… (see lib/details.ts). Old items may say "loose". */
+    fit?: string;
+    /** Rise, length, neckline, sleeve, heel and denim wash, by detail key (lib/details.ts). */
+    details?: Partial<Record<"rise" | "length" | "neckline" | "sleeve" | "heel" | "wash", string>>;
     photo?: string;
     /** The photo is a clean product shot on white (AI clean-up), so show it whole. */
     photoClean?: boolean; // small JPEG data URL

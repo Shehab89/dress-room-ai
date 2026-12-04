@@ -2,6 +2,7 @@
 // the clothing database ids so the answer always fits the app.
 
 import { BRANDS, GARMENT_TYPES, MATERIALS, PATTERNS, garmentType, typeDefaults } from "./clothing-db";
+import { allDetailValues, DETAIL_KEYS, detailOf, detailOptions, setDetail, type DetailKey } from "./details";
 import { COLORS, type Category, type ColorId, type Item, type Level } from "./wardrobe";
 
 export interface ItemAnalysis {
@@ -17,6 +18,8 @@ export interface ItemAnalysis {
     long_sleeves: boolean;
     long_length: boolean;
     name: string | null;
+    /** Fit, rise, neckline… read from the photo; only the ones it can see. */
+    details?: Partial<Record<DetailKey, string | null>>;
 }
 
 /** Allowed values sent with each request, straight from the database. */
@@ -26,6 +29,7 @@ export const analysisOptions = () => ({
     patterns: PATTERNS.map((p) => p.id),
     materials: MATERIALS.map((m) => m.id),
     brands: BRANDS.map((b) => b.name),
+    details: allDetailValues(),
 });
 
 export type AiState = "reading" | "filled" | "off" | "failed" | "notClothing";
@@ -51,6 +55,23 @@ export function toItem(d: Draft): Item {
  */
 export function applyAnalysis(d: Draft, r: ItemAnalysis): Draft {
     if (!r.is_clothing) return { ...d, ai: "notClothing" };
+    return withDetails(applyBasics(d, r), r);
+}
+
+/** Fill the details the photo shows and that fit this kind of piece, keeping any the user picked. */
+function withDetails(d: Draft, r: ItemAnalysis): Draft {
+    if (!d.category || !r.details) return d;
+    const item = { ...d, category: d.category };
+    const options = detailOptions(d.category, d.type);
+    let out: Draft = d;
+    for (const k of DETAIL_KEYS) {
+        const v = r.details[k];
+        if (v && options[k]?.includes(v) && !detailOf(item, k)) out = { ...out, ...setDetail({ ...out, category: d.category }, k, v) };
+    }
+    return out;
+}
+
+function applyBasics(d: Draft, r: ItemAnalysis): Draft {
     const g = garmentType(r.type ?? undefined);
     const empty = {
         brand: d.brand || r.brand || undefined,

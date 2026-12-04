@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ExternalLink, Ruler, Sparkles, Thermometer, Wand2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { findInStores, sellLink } from "@/lib/catalog";
+import { detailName } from "@/lib/details";
 import { completeOutfitIdeas, gapIdeas, type StylistNote } from "@/lib/gaps";
 import { material } from "@/lib/clothing-db";
 import { MOODS, seasonBand, tempBand, unworn, type Mood, type TempBand } from "@/lib/stylist";
@@ -39,6 +40,7 @@ export default function ShopPage() {
         material: n.material ? (material(n.material)?.[lang] ?? n.material) : "",
         with: names(n.with),
         piece: n.piece ? label(n.piece) : "",
+        fit: n.fit ? detailName("fit", n.fit, lang) : "",
     });
     const bandName = t(`band.${band}`).replace(/\s*\(.*\)\s*$/, "");
     const list = ideas.filter((r) => filter === "all" || r.item.category === filter);
@@ -90,7 +92,7 @@ export default function ShopPage() {
                                 <ItemVisual item={item} className="w-24 h-28 shrink-0 rounded-2xl" />
                                 <div className="min-w-0 space-y-2">
                                     {missing && <p className="text-xs font-bold uppercase tracking-wide text-[#FF7F50]">{t(`shop.missing.${missing}`)}</p>}
-                                    <p className="font-semibold leading-tight">{label(item)}</p>
+                                    <p className="font-semibold leading-tight">{label(item)}{item.fit ? ` · ${detailName("fit", item.fit, lang)}` : ""}</p>
                                     {fills && <p className="flex gap-2 text-sm font-semibold text-amber-800"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{t(`shop.fills.${fills}`)}</p>}
                                     {n > 0 && <p className="flex gap-2 text-sm text-emerald-800"><Sparkles className="w-4 h-4 shrink-0 mt-0.5" />{t("shop.makes", { n })}</p>}
                                 </div>

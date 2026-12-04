@@ -3,6 +3,7 @@
 // English and Zalando in the country's language, so we never search them in Arabic.
 
 import { typeName } from "./clothing-db";
+import { detailQuery } from "./details";
 import type { ColorId, Item } from "./wardrobe";
 
 export type QueryLang = "en" | "nl" | "de";
@@ -88,7 +89,8 @@ function kindWord(item: Pick<Item, "type" | "category">, lang: QueryLang): strin
 }
 
 /** e.g. "Zara black wool coat", "zwart wollen jas", "schwarz Wollmantel". */
-export function queryFor(item: Pick<Item, "type" | "color" | "category">, lang: QueryLang, brand?: string): string {
+export function queryFor(item: Pick<Item, "type" | "color" | "category" | "fit" | "details">, lang: QueryLang, brand?: string): string {
     const color = COLOR_WORDS[lang][item.color] ?? item.color;
-    return [brand, color, kindWord(item, lang)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    // "slim fit black jeans", "high waisted wide leg beige trousers", "zwart wijde pijp broek".
+    return [brand, detailQuery(item, lang), color, kindWord(item, lang)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }

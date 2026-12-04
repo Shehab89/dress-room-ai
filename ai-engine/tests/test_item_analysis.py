@@ -56,3 +56,17 @@ def test_unreadable_answer_is_422(monkeypatch):
         with pytest.raises(HTTPException) as err:
             analyze_item(b"JPEG", OPTIONS)
     assert err.value.status_code == 422
+
+
+def test_details_schema_and_cleaning():
+    options = {**OPTIONS, "details": {"fit": ["skinny", "slim", "wide"], "rise": ["low", "high"], "bogus": ["x"]}}
+    props = build_schema(options)["properties"]["details"]["properties"]
+    assert props["fit"]["enum"] == ["skinny", "slim", "wide"] and "bogus" not in props
+    out = clean_result({"is_clothing": True, "type": "jeans", "color": "blue",
+                        "details": {"fit": "slim", "rise": "ultra", "bogus": "x"}}, options)
+    assert out["details"] == {"fit": "slim"}
+
+
+def test_no_details_option_keeps_old_schema():
+    assert "details" not in build_schema(OPTIONS)["properties"]
+    assert clean_result({"is_clothing": True}, OPTIONS)["details"] == {}

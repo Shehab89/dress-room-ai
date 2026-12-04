@@ -1,5 +1,6 @@
 // Rule-based outfit engine. Runs entirely in the browser so suggestions are instant and private.
 
+import { detailDescription, proportionScore } from "./details";
 import {
     colorInfo, daysSince, OCCASION_FORMALITY,
     type Category, type ColorId, type Item, type Level, type Occasion, type Profile,
@@ -37,7 +38,7 @@ export interface StyleContext {
     purposeKey: string;
     mood?: Mood;
     setting?: Setting;
-    profile: Pick<Profile, "modest" | "headwear">;
+    profile: Pick<Profile, "modest" | "headwear"> & Partial<Pick<Profile, "shape">>;
 }
 
 export const occasionContext = (occasion: Occasion) => ({ formality: OCCASION_FORMALITY[occasion], purposeKey: `why.occasion.${occasion}` });
@@ -181,6 +182,8 @@ function rankOutfits(items: Item[], ctx: StyleContext, seed = 0, must?: Item): O
         let score = chosen.reduce((s, i) => s + itemScore(i, ctx), 0) / chosen.length;
         score += outfitColorScore(chosen.map((i) => i.color), ctx.mood);
         if (base.length === 2 && Math.abs(base[0].formality - base[1].formality) > 1) score -= 2;
+        // Proportions: oversized over wide reads sloppy (unless the look is streetwear); one fitted half balances the other.
+        score += proportionScore(base) * (ctx.mood === "comfortable" ? 0.3 : 1);
         // Eid, Ramadan and weddings: traditional dress, when they own it, is the natural first choice.
         if (/\.(eid|ramadan|wedding)$/.test(ctx.purposeKey) && base.some((b) => isTraditional(b.type))) score += 2.5;
         if (needsOuter && !chosen.some((i) => i.category === "outer")) score -= 2;
@@ -337,7 +340,7 @@ export function describe(item: Item): string {
     const kind = garmentType(item.type)?.en.toLowerCase() ?? names[item.category];
     const extras = [pattern(item.pattern)?.en.toLowerCase(), material(item.material)?.en.toLowerCase()].filter(Boolean).join(" ");
     const color = item.color === "multi" ? "multicoloured" : item.color === "lightblue" ? "light blue" : item.color;
-    const fit = item.fit ? `${item.fit === "loose" ? "loose / oversized" : item.fit}-fit ` : "";
-    const what = `${color}${extras ? ` ${extras}` : ""} ${fit}${kind}`;
+    const details = detailDescription(item);
+    const what = `${color}${extras ? ` ${extras}` : ""} ${kind}${details ? ` (${details})` : ""}`;
     return item.name ? `${what} ("${item.name}")` : what;
 }

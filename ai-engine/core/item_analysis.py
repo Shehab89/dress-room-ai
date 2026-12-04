@@ -26,6 +26,29 @@ def _ids(options: dict, key: str) -> list[str]:
     return [str(v)[:60] for v in values if isinstance(v, (str, int))][:MAX_OPTIONS]
 
 
+DETAIL_HINTS = {
+    "fit": "How it is cut: e.g. skinny, slim, straight, wide leg, bootcut, flared, baggy for trousers; slim, regular, oversized, cropped for tops; bodycon, fitted, a-line for dresses and skirts.",
+    "rise": "Trousers, shorts and skirts only: where the waistband sits.",
+    "length": "Trousers: cropped, ankle or full. Skirts and dresses: mini, knee, midi or maxi. Coats and jackets: short, hip, knee or long.",
+    "neckline": "Tops and dresses only.",
+    "sleeve": "Tops and dresses only.",
+    "heel": "Heeled shoes and boots only: flat, low, mid or high.",
+    "wash": "Denim only: how light or dark the wash is.",
+}
+
+
+def _detail_options(options: dict) -> dict[str, list[str]]:
+    raw = options.get("details") or {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for key in DETAIL_HINTS:
+        values = raw.get(key)
+        if isinstance(values, list):
+            out[key] = [str(v)[:30] for v in values if isinstance(v, str)][:40]
+    return out
+
+
 def build_schema(options: dict) -> dict:
     level = {"type": "INTEGER", "description": "1 = light/casual, 2 = medium/smart, 3 = warm/dressy"}
     return {
@@ -43,6 +66,14 @@ def build_schema(options: dict) -> dict:
             "long_sleeves": {"type": "BOOLEAN"},
             "long_length": {"type": "BOOLEAN", "description": "Ankle or floor length (trousers, long skirts and dresses)."},
             "name": {"type": "STRING", "description": "Short name, 2 to 4 words, in the requested language."},
+            **({"details": {
+                "type": "OBJECT",
+                "description": "Finer details you can clearly see. Leave out any that don't apply to this kind of item or that you can't tell.",
+                "properties": {
+                    key: {"type": "STRING", "enum": values, "nullable": True, "description": DETAIL_HINTS[key]}
+                    for key, values in _detail_options(options).items() if values
+                },
+            }} if _detail_options(options) else {}),
         },
         "required": ["is_clothing", "type", "color", "pattern", "warmth", "formality", "long_sleeves", "long_length", "name"],
     }
@@ -98,7 +129,16 @@ def clean_result(raw: dict, options: dict) -> dict:
         "long_sleeves": bool(raw.get("long_sleeves")),
         "long_length": bool(raw.get("long_length")),
         "name": text("name", 60),
+        "details": _clean_details(raw.get("details"), options),
     }
+
+
+def _clean_details(raw, options: dict) -> dict:
+    """Only known detail values survive; anything else is dropped."""
+    if not isinstance(raw, dict):
+        return {}
+    allowed = _detail_options(options)
+    return {k: v for k, v in raw.items() if k in allowed and isinstance(v, str) and v in allowed[k]}
 
 
 def analyze_item(photo_jpeg: bytes, options: dict, lang: str = "en") -> dict:

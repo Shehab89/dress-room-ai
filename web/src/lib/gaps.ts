@@ -5,6 +5,7 @@
 
 import { isTraditional, pickBrands, type BrandPick } from "./brand-pick";
 import { GARMENT_TYPES, type GarmentType } from "./clothing-db";
+import { detailOf, idealFit, proportionScore } from "./details";
 import { colorHarmony, completeLook, modestOk, occasionContext, outfitsUnlocked, similarOwned, sizeHint, suggestOutfits, suitsWeather, type Mood, type StyleContext, type TempBand } from "./stylist";
 import { colorInfo, type Category, type ColorId, type Item, type Occasion, type Profile } from "./wardrobe";
 
@@ -40,9 +41,11 @@ export interface StylistNote {
     material?: string;
     with?: Item[];
     piece?: Item;
+    /** A fit id (lib/details.ts), for "go for a wide-leg cut". */
+    fit?: string;
 }
 
-type ShopProfile = Pick<Profile, "wear" | "modest" | "headwear" | "budget" | "traditional">;
+type ShopProfile = Pick<Profile, "wear" | "modest" | "headwear" | "budget" | "traditional" | "shape">;
 
 // Fabrics a stylist picks for each kind of weather, and ones to avoid.
 const GOOD_FABRIC: Record<TempBand, string[]> = {
@@ -90,6 +93,12 @@ function stylistNotes(item: Item, pairs: Item[], ctx: StyleContext): StylistNote
     else if (neutral(item.color) && accentsElsewhere.length) notes.push({ key: "stylist.color.calm", color: item.color, with: accentsElsewhere.slice(0, 2) });
     else notes.push({ key: "stylist.color.neutral", color: item.color, with: show });
     if (item.material && fabricMatters(item.category) && GOOD_FABRIC[ctx.band].includes(item.material)) notes.push({ key: `stylist.fabric.${ctx.band}`, material: item.material });
+    const fit = detailOf(item, "fit");
+    if (fit && fit === idealFit(item, ctx.profile)) notes.push({ key: "stylist.fit.shape", fit });
+    else if (fit && proportionScore([item, ...pairs]) > 0) {
+        const other = pairs.find((p) => (p.category === "top" || p.category === "bottom") && p.category !== item.category);
+        if (other) notes.push({ key: "stylist.fit.balance", fit, with: [other] });
+    }
     notes.push({ key: ctx.purposeKey });
     return notes;
 }
@@ -110,10 +119,12 @@ const fitsWearer = (g: GarmentType, wear: Profile["wear"]) => g.for === "all" ||
 const suggestable = (g: GarmentType, items: Item[], profile: ShopProfile) =>
     !isTraditional(g.id) || !!profile.traditional || items.some((i) => isTraditional(i.type));
 
-function candidate(g: GarmentType, color: ColorId): Item {
+/** A piece to suggest, in the fit a stylist would pick for the user's body shape. */
+function candidate(g: GarmentType, color: ColorId, profile?: Pick<Profile, "shape">): Item {
     return {
         id: `idea-${g.id}-${color}`, category: g.cat, type: g.id, color, material: g.material,
         warmth: g.warmth, formality: g.formality, longSleeves: g.longSleeves, longLength: g.longLength,
+        fit: profile ? idealFit({ category: g.cat, type: g.id }, profile) : undefined,
         wornDates: [], addedAt: "",
     };
 }
@@ -161,7 +172,7 @@ export function gapIdeas(
             if (color === "denim" && g.material !== "denim") continue;
             // "Denim jeans" reads oddly: jeans and denim jackets already say denim.
             if (color === "denim" && /jeans|denim/.test(g.id)) continue;
-            const item = candidate(g, color);
+            const item = candidate(g, color, profile);
             if (Math.abs(item.formality - ctx.formality) > 1 && item.category !== "socks") continue;
             if (fabricScore(item, band) < 0) continue;
             if (mood === "lowkey" && !neutral(color)) continue;
@@ -284,7 +295,7 @@ export function completeOutfitIdeasFor(items: Item[], profile: ShopProfile, ctx:
             if (g.cat !== cat || !fitsWearer(g, profile.wear) || !suggestable(g, items, profile) || usedTypes.has(g.id)) continue;
             for (const color of g.colors ?? IDEA_COLORS) {
                 if (color === "denim" && (g.material !== "denim" || /jeans|denim/.test(g.id))) continue;
-                const item = candidate(g, color);
+                const item = candidate(g, color, profile);
                 const off = Math.abs(item.formality - ctx.formality);
                 if (off > 1 && cat !== "socks") continue;
                 if (!suitsWeather(item, band) || !modestOk(item, profile.modest) || fabricScore(item, band) < 0) continue;

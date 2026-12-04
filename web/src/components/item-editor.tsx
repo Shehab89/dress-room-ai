@@ -8,10 +8,11 @@ import { AiEngineError, analyzeItem, cleanPhoto, productFromLink } from "@/lib/a
 import { applyAnalysis, toItem, type Draft } from "@/lib/item-ai";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
+import { DETAIL_KEYS, detailName, detailOf, detailOptions, idealFit, setDetail } from "@/lib/details";
 import { brandsFor, material, MATERIALS, PATTERNS, SIZE_SYSTEMS, sizeSystemsFor, typeDefaults, typesFor, warmthWithMaterial } from "@/lib/clothing-db";
 import {
-    CATEGORIES, COLORS, defaultsFor, FITS, newId, processPhoto, today,
-    type Fit, type Item, type Level,
+    CATEGORIES, COLORS, defaultsFor, newId, processPhoto, today,
+    type Item, type Level,
 } from "@/lib/wardrobe";
 import { ItemVisual } from "./item-visual";
 import { Button, Chip, Sheet } from "./ui-kit";
@@ -73,6 +74,35 @@ function PriceField({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => 
     );
 }
 
+/** Fit, rise, length, neckline, sleeve, heel and wash: only the ones that apply to this piece. */
+function DetailFields({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
+    const { t, lang, profile } = useStore();
+    if (!draft.category) return null;
+    const options = detailOptions(draft.category, draft.type);
+    const ideal = idealFit({ category: draft.category, type: draft.type }, profile);
+    const item = { ...draft, category: draft.category };
+    return (
+        <>
+            {DETAIL_KEYS.filter((k) => options[k]).map((k) => {
+                const current = detailOf(item, k);
+                return (
+                    <Field key={k} label={t(`detail.${k}`)}>
+                        <div className="flex flex-wrap gap-2">
+                            {options[k]!.map((v) => (
+                                <Chip key={v} selected={current === v} className="!min-h-10 text-sm"
+                                    onClick={() => set(setDetail(item, k, current === v ? undefined : v))}>
+                                    {detailName(k, v, lang)}{k === "fit" && v === ideal ? " ✓" : ""}
+                                </Chip>
+                            ))}
+                        </div>
+                        {k === "fit" && ideal && <p className="text-xs text-[#636E72]">{t("detail.idealHint", { fit: detailName("fit", ideal, lang) })}</p>}
+                    </Field>
+                );
+            })}
+        </>
+    );
+}
+
 function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
     const { t, lang, profile } = useStore();
     const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
@@ -83,8 +113,9 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
             ))}
         </div>
     );
-    const showSleeves = draft.category === "top" || draft.category === "dress" || draft.category === "outer";
-    const showLength = draft.category === "bottom" || draft.category === "dress";
+    const detailOpts = detailOptions(draft.category, draft.type);
+    const showSleeves = (draft.category === "top" || draft.category === "dress" || draft.category === "outer") && !detailOpts.sleeve;
+    const showLength = (draft.category === "bottom" || draft.category === "dress") && !detailOpts.length;
     const types = draft.category ? typesFor(draft.category, profile.wear) : [];
     const brandList = brandsFor(profile.wear);
 
@@ -134,6 +165,8 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
                 </div>
             </Field>
 
+            <DetailFields draft={draft} set={set} />
+
             {draft.category && draft.category !== "shoes" && (
                 <Field label={t("item.warmth")}>{level("warmth")}</Field>
             )}
@@ -159,14 +192,6 @@ function DraftForm({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => 
                     </label>
                     <SizeField key={`${draft.id}-${draft.type ?? draft.category}`} draft={draft} set={set} />
                     <PriceField draft={draft} set={set} />
-                    {draft.category && !["shoes", "socks", "headwear", "accessory"].includes(draft.category) && (
-                        <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.fit")}
-                            <select value={draft.fit ?? ""} className={inputClass} onChange={(e) => set({ fit: (e.target.value || undefined) as Fit | undefined })}>
-                                <option value="">{t("item.sizeNone")}</option>
-                                {FITS.map((f) => <option key={f} value={f}>{t(`fit.${f}`)}</option>)}
-                            </select>
-                        </label>
-                    )}
                     <label className="col-span-2 text-sm font-semibold text-[#636E72]">{t("item.material")}
                         <select value={draft.material ?? ""} className={inputClass}
                             onChange={(e) => set(e.target.value
