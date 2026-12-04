@@ -52,8 +52,29 @@ const BUILD_WORDS: Record<NonNullable<Profile["build"]>, string> = {
     heavy: "heavy-set, larger body with a fuller belly and wider waist",
 };
 
+/**
+ * The body type the user's own measurements point to, if they entered enough.
+ * BMI from height and weight; chest minus waist tells a V-shape or curves from a straight one.
+ */
+export function inferBuild(profile: Pick<Profile, "wear" | "heightCm" | "weightKg" | "chestCm" | "waistCm">): { build: NonNullable<Profile["build"]>; bmi?: number } | undefined {
+    const { heightCm: h, weightKg: kg, chestCm: chest, waistCm: waist } = profile;
+    const woman = profile.wear === "women";
+    const bmi = h && kg ? kg / (h / 100) ** 2 : undefined;
+    const drop = chest && waist ? chest - waist : undefined;
+    const ratio = chest && waist ? waist / chest : undefined;
+    if (bmi === undefined && drop === undefined) return undefined;
+    const r = (build: NonNullable<Profile["build"]>) => ({ build, bmi: bmi && Math.round(bmi * 10) / 10 });
+    if ((bmi ?? 0) >= 30 || (ratio ?? 0) >= 0.97) return r("heavy");
+    if (bmi !== undefined && bmi < 18.5) return r("slim");
+    if (woman && drop !== undefined && drop >= 20 && (bmi ?? 23) >= 22) return r("curvy");
+    if (!woman && drop !== undefined && drop >= 16 && (bmi ?? 24) >= 22) return r("athletic");
+    if ((bmi ?? 0) >= 27) return r(woman ? "curvy" : "heavy");
+    if (bmi !== undefined && bmi < 20.5) return r("slim");
+    return r("average");
+}
+
 /** Plain words for body shape, from what the user entered (never shown to the user). */
-export function bodyShape(profile: Pick<Profile, "wear" | "heightCm" | "shoulderCm" | "weightKg" | "build">): string[] {
+export function bodyShape(profile: Pick<Profile, "wear" | "heightCm" | "shoulderCm" | "weightKg" | "build" | "chestCm" | "waistCm">): string[] {
     const out: string[] = [];
     const woman = profile.wear === "women";
     const h = profile.heightCm;
@@ -61,14 +82,8 @@ export function bodyShape(profile: Pick<Profile, "wear" | "heightCm" | "shoulder
         if (h >= (woman ? 175 : 186)) out.push("tall");
         else if (h <= (woman ? 157 : 167)) out.push("short");
     }
-    if (profile.build) out.push(BUILD_WORDS[profile.build]);
-    else if (h && profile.weightKg) {
-        const bmi = profile.weightKg / (h / 100) ** 2;
-        if (bmi < 19) out.push(BUILD_WORDS.slim);
-        else if (bmi >= 30) out.push(BUILD_WORDS.heavy);
-        else if (bmi >= 26) out.push("stocky, solid build with some extra weight");
-        else out.push(BUILD_WORDS.average);
-    }
+    const build = profile.build ?? inferBuild(profile)?.build;
+    if (build) out.push(BUILD_WORDS[build]);
     const s = profile.shoulderCm;
     if (s) {
         if (s >= (woman ? 42 : 49)) out.push("broad shoulders");

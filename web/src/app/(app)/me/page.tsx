@@ -6,14 +6,16 @@ import { ImagePlus, LogOut, Trash2, UserRound } from "lucide-react";
 import { accountsEnabled, signOut, useAccount } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
-import { ageFrom, usualSizes } from "@/lib/sizes";
+import { ageFrom, inferBuild, usualSizes } from "@/lib/sizes";
+import { BodyShape } from "@/components/body-shape";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
-import { Button, Card, Chip, buttonClass } from "@/components/ui-kit";
+import { Button, Card, buttonClass } from "@/components/ui-kit";
 import { BUILDS } from "@/lib/wardrobe";
 
 export default function MePage() {
     const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
     const account = useAccount();
+    const suggested = inferBuild(profile);
     const fileRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
 
@@ -120,20 +122,46 @@ export default function MePage() {
                     </label>
                     <p className="col-span-3 text-xs text-[#636E72]">{t("me.measureHint")}</p>
                 </div>
-                <label className="block max-w-[50%]">
-                    <span className="text-sm font-semibold">{t("me.weight")}</span>
-                    <input type="number" inputMode="numeric" min={30} max={250} placeholder="75"
-                        value={profile.weightKg ?? ""}
-                        onChange={(e) => updateProfile({ weightKg: e.target.value ? Number(e.target.value) : undefined })}
-                        className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
-                </label>
-                <fieldset>
-                    <legend className="text-sm font-semibold mb-2">{t("me.build")}</legend>
-                    <div className="flex flex-wrap gap-2">
-                        {BUILDS.map((b) => (
-                            <Chip key={b} selected={profile.build === b} onClick={() => updateProfile({ build: profile.build === b ? undefined : b })}>{t(`build.${b}`)}</Chip>
-                        ))}
+                <div>
+                    <div className="flex items-baseline justify-between">
+                        <span className="text-sm font-semibold">{t("me.weight")}</span>
+                        <span className="text-lg font-bold">{profile.weightKg ? `${profile.weightKg} ${t("me.kg")}` : "—"}</span>
                     </div>
+                    <div className="flex items-center gap-3 mt-2">
+                        <button type="button" aria-label="-1" onClick={() => updateProfile({ weightKg: Math.max(35, (profile.weightKg ?? 75) - 1) })}
+                            className="w-10 h-10 rounded-full bg-[#F4F7F6] font-bold text-lg shrink-0">−</button>
+                        <input type="range" min={35} max={180} step={1} value={profile.weightKg ?? 75} aria-label={t("me.weight")}
+                            onChange={(e) => updateProfile({ weightKg: Number(e.target.value) })}
+                            className="flex-1 accent-[#FF7F50]" />
+                        <button type="button" aria-label="+1" onClick={() => updateProfile({ weightKg: Math.min(180, (profile.weightKg ?? 75) + 1) })}
+                            className="w-10 h-10 rounded-full bg-[#F4F7F6] font-bold text-lg shrink-0">+</button>
+                    </div>
+                </div>
+                <fieldset>
+                    <legend className="text-sm font-semibold mb-1">{t("me.build")}</legend>
+                    {suggested && (
+                        <p className="text-xs text-[#636E72] mb-2">
+                            {t("me.buildFromSizes", { build: t(`build.${suggested.build}`) })}
+                            {suggested.bmi ? ` · BMI ${suggested.bmi}` : ""}
+                        </p>
+                    )}
+                    <div className={`grid gap-2 ${profile.wear === "men" ? "grid-cols-4" : "grid-cols-5"}`}>
+                        {BUILDS.filter((b) => !(b === "curvy" && profile.wear === "men")).map((b) => {
+                            const active = (profile.build ?? suggested?.build) === b;
+                            return (
+                                <button key={b} type="button" aria-pressed={profile.build === b}
+                                    onClick={() => updateProfile({ build: profile.build === b ? undefined : b })}
+                                    className={`relative rounded-2xl border-2 px-1 pt-2 pb-1.5 flex flex-col items-center gap-1 transition-colors ${active ? "border-[#FF7F50] bg-[#FF7F50]/5 text-[#1A2E4C]" : "border-transparent bg-[#F4F7F6] text-[#636E72]"}`}>
+                                    <BodyShape build={b} woman={profile.wear === "women"} className={`h-16 w-auto ${active ? "text-[#1A2E4C]" : "text-[#1A2E4C]/40"}`} />
+                                    <span className="text-[11px] font-semibold leading-tight text-center">{t(`build.${b}`)}</span>
+                                    {!profile.build && suggested?.build === b && (
+                                        <span className="absolute -top-2 inset-x-0 mx-auto w-fit text-[9px] font-bold bg-[#FF7F50] text-white rounded-full px-1.5">{t("me.suggested")}</span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="text-xs text-[#636E72] mt-2">{t("me.buildHint")}</p>
                 </fieldset>
                 <div>
                     <p className="text-sm font-semibold">{t("me.usualSizes")}</p>

@@ -64,8 +64,8 @@ export function CitySearch() {
             <form onSubmit={search} className="flex gap-2">
                 <label htmlFor="city" className="sr-only">{t("prefs.city")}</label>
                 <input id="city" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("prefs.cityPlaceholder")} autoComplete="address-level2"
-                    className="flex-1 min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
-                <button type="submit" aria-label={t("prefs.citySearch")} className="w-12 h-12 rounded-xl bg-[#1A2E4C] text-white flex items-center justify-center">
+                    className="flex-1 min-w-0 min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                <button type="submit" aria-label={t("prefs.citySearch")} className="w-12 h-12 shrink-0 rounded-xl bg-[#1A2E4C] text-white flex items-center justify-center">
                     {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
                 </button>
             </form>
