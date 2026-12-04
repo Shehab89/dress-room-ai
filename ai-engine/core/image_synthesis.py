@@ -38,6 +38,37 @@ def _split_outfit(garment_prompt: str) -> list[str]:
     return [p.strip() for p in garment_prompt.split(";") if p.strip()]
 
 
+SHOES_TAG = "shoes:"
+
+
+def _is_shoes(piece: str) -> bool:
+    return piece.lower().startswith(SHOES_TAG)
+
+
+def _plain(piece: str) -> str:
+    """The piece without its role tag, as it should read in a sentence."""
+    return piece[len(SHOES_TAG):].strip() if _is_shoes(piece) else piece
+
+
+def _feet_rule(pieces: list[str], n_garments: int) -> str:
+    """A rule just for the feet: image models copy clothes well but often invent shoes."""
+    for i, piece in enumerate(pieces):
+        if not _is_shoes(piece):
+            continue
+        shoe = _plain(piece)
+        if i < n_garments:
+            return (
+                f"- FEET: the only footwear is the {shoe} shown in image {i + 2}. Both feet wear that exact pair: "
+                "same colour, shape, toe, sole colour and thickness, laces or straps, heel height and logo placement. "
+                "Before finishing, compare the shoes with that image and fix any difference. Both shoes fully visible.\n"
+            )
+        return (
+            f"- FEET: the only footwear is a plain pair of {shoe}, exactly that colour and type, with no extra "
+            "logos, stripes, colours or decorations. Both shoes fully visible.\n"
+        )
+    return ""
+
+
 def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: int = 0, gender: str = "") -> str:
     """Instruction for a full-length, standing "model shot" of the user in the outfit.
 
@@ -48,10 +79,11 @@ def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: i
     """
     pieces = _split_outfit(garment_prompt)
     listed = "\n".join(
-        f"- {piece}" + (f" (exactly as in image {i + 2})" if i < n_garments else "")
+        f"- {_plain(piece)}" + (f" (exactly as in image {i + 2})" if i < n_garments else "")
         for i, piece in enumerate(pieces)
     )
     who = f" About the person: {person}." if person else ""
+    feet = _feet_rule(pieces, n_garments)
     return (
         "Virtual try-on. Image 1 is the person to dress." + who + "\n"
         f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
@@ -61,6 +93,7 @@ def build_tryon_instruction(garment_prompt: str, person: str = "", n_garments: i
         "restyle or 'improve' anything.\n"
         "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
         "the shoes, socks or clothes the person wears in image 1.\n"
+        + feet +
         "- Do not add any garment, layer, bag, belt, hat, jewellery or accessory that is not listed.\n"
         "- Keep the person's face, hair, skin tone and age exactly as in image 1.\n"
         "- Body: keep their real body exactly. Same weight, belly, hips, arm and leg thickness, shoulder width "
@@ -220,8 +253,14 @@ def generate_virtual_tryon(
         image_part(user_image_bytes),
     ]
     for i, g in enumerate(garment_images):
-        label = pieces[i] if i < len(pieces) else "garment"
-        parts += [{"text": f"Image {i + 2}: the exact {label} to wear."}, image_part(g)]
+        piece = pieces[i] if i < len(pieces) else "garment"
+        where = " on both feet" if _is_shoes(piece) else ""
+        parts += [{"text": f"Image {i + 2}: the exact {_plain(piece)} to wear{where}."}, image_part(g)]
+    logger.info(
+        "Try-on: %d pieces, %d photos, shoes %s",
+        len(pieces), len(garment_images),
+        next(("photo" if i < len(garment_images) else "text only" for i, p in enumerate(pieces) if _is_shoes(p)), "none"),
+    )
     # Lower temperature: copy the garments faithfully rather than invent.
     return _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.4)
 

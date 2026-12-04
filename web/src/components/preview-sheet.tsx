@@ -68,9 +68,12 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         try {
             // Pieces with a photo are sent as pictures so the AI copies the real garment;
             // the text lists them in the same order, then the rest.
-            const withPhoto = items.filter((i) => i.photo).slice(0, 6);
+            // Shoes go first so their photo is never the one left out, and are tagged so the
+            // engine can give the feet their own rule (the AI tends to invent shoes otherwise).
+            const rank = (i: (typeof items)[number]) => (i.category === "shoes" ? 0 : 1);
+            const withPhoto = items.filter((i) => i.photo).sort((a, b) => rank(a) - rank(b)).slice(0, 6);
             const ordered = [...withPhoto, ...items.filter((i) => !withPhoto.includes(i))];
-            const prompt = ordered.map(describe).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
+            const prompt = ordered.map((i) => (i.category === "shoes" ? `shoes: ${describe(i)}` : describe(i))).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
             const person = personSummary(profile, wardrobe);
             const gender = profile.wear === "all" ? "" : profile.wear;
             const key = await lookKey([profile.photo, prompt, person, gender, ...withPhoto.map((i) => i.photo!)]);

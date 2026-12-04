@@ -177,3 +177,23 @@ def test_tryon_pose_follows_gender():
     assert "masculine fashion-model stance" in men and "feminine" not in men
     assert "shoulder width" in men
     assert "Never slim them down" in men
+
+
+def test_shoes_get_their_own_rule_with_photo():
+    from core.image_synthesis import build_tryon_instruction
+    text = build_tryon_instruction("shoes: white leather sneakers; navy jeans", n_garments=1)
+    assert "FEET: the only footwear is the white leather sneakers shown in image 2" in text
+    assert "shoes:" not in text
+    assert "- white leather sneakers (exactly as in image 2)" in text
+
+
+def test_shoes_without_photo_stay_plain():
+    from core.image_synthesis import build_tryon_instruction
+    text = build_tryon_instruction("navy jeans; shoes: black loafers", n_garments=0)
+    assert "plain pair of black loafers" in text
+    assert "no extra logos" in text
+
+
+def test_no_shoes_no_feet_rule():
+    from core.image_synthesis import build_tryon_instruction
+    assert "FEET" not in build_tryon_instruction("red dress")
