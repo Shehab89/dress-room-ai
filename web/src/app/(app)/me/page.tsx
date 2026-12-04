@@ -6,16 +6,20 @@ import { ImagePlus, LogOut, Trash2, UserRound } from "lucide-react";
 import { accountsEnabled, signOut, useAccount } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
-import { ageFrom, inferBuild, usualSizes } from "@/lib/sizes";
+import { ageFrom, bmiOf, fullness, inferShape, usualSizes } from "@/lib/sizes";
 import { BodyShape } from "@/components/body-shape";
 import { BudgetSlider, CitySearch, StylePrefs } from "@/components/prefs";
 import { Button, Card, buttonClass } from "@/components/ui-kit";
-import { BUILDS } from "@/lib/wardrobe";
+import { SHAPES_FOR } from "@/lib/wardrobe";
 
 export default function MePage() {
     const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
     const account = useAccount();
-    const suggested = inferBuild(profile);
+    const suggested = inferShape(profile);
+    const bmi = bmiOf(profile);
+    const full = fullness(profile);
+    // Men's names for the same shapes: "triangle" and "oval".
+    const shapeSuffix = profile.wear === "men" ? ".men" : "";
     const fileRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
 
@@ -98,7 +102,7 @@ export default function MePage() {
                             className="mt-1 w-full min-h-12 px-4 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
                     </label>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3">
                     <label className="block">
                         <span className="text-sm font-semibold">{t("me.shoulders")}</span>
                         <input type="number" inputMode="numeric" min={30} max={70} placeholder="46"
@@ -120,7 +124,14 @@ export default function MePage() {
                             onChange={(e) => updateProfile({ waistCm: e.target.value ? Number(e.target.value) : undefined })}
                             className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
                     </label>
-                    <p className="col-span-3 text-xs text-[#636E72]">{t("me.measureHint")}</p>
+                    <label className="block">
+                        <span className="text-sm font-semibold">{t("me.hips")}</span>
+                        <input type="number" inputMode="numeric" min={60} max={180} placeholder="100"
+                            value={profile.hipCm ?? ""}
+                            onChange={(e) => updateProfile({ hipCm: e.target.value ? Number(e.target.value) : undefined })}
+                            className="mt-1 w-full min-h-12 px-3 rounded-xl bg-[#F4F7F6] border border-transparent focus:border-[#1A2E4C]/30 focus:bg-white outline-none" />
+                    </label>
+                    <p className="col-span-2 text-xs text-[#636E72]">{t("me.measureHint")}</p>
                 </div>
                 <div>
                     <div className="flex items-baseline justify-between">
@@ -139,22 +150,20 @@ export default function MePage() {
                 </div>
                 <fieldset>
                     <legend className="text-sm font-semibold mb-1">{t("me.build")}</legend>
-                    {suggested && (
-                        <p className="text-xs text-[#636E72] mb-2">
-                            {t("me.buildFromSizes", { build: t(`build.${suggested.build}`) })}
-                            {suggested.bmi ? ` · BMI ${suggested.bmi}` : ""}
-                        </p>
-                    )}
-                    <div className={`grid gap-2 ${profile.wear === "men" ? "grid-cols-4" : "grid-cols-5"}`}>
-                        {BUILDS.filter((b) => !(b === "curvy" && profile.wear === "men")).map((b) => {
-                            const active = (profile.build ?? suggested?.build) === b;
+                    <p className="text-xs text-[#636E72] mb-2">
+                        {suggested ? t("me.buildFromSizes", { build: t(`shape.${suggested}${shapeSuffix}`) }) : t("me.buildNeedSizes")}
+                        {bmi ? ` · BMI ${bmi}` : ""}
+                    </p>
+                    <div className="grid grid-cols-5 gap-1.5">
+                        {SHAPES_FOR[profile.wear === "men" ? "men" : "women"].map((sh) => {
+                            const active = (profile.shape ?? suggested) === sh;
                             return (
-                                <button key={b} type="button" aria-pressed={profile.build === b}
-                                    onClick={() => updateProfile({ build: profile.build === b ? undefined : b })}
-                                    className={`relative rounded-2xl border-2 px-1 pt-2 pb-1.5 flex flex-col items-center gap-1 transition-colors ${active ? "border-[#FF7F50] bg-[#FF7F50]/5 text-[#1A2E4C]" : "border-transparent bg-[#F4F7F6] text-[#636E72]"}`}>
-                                    <BodyShape build={b} woman={profile.wear === "women"} className={`h-24 w-auto transition-opacity ${active ? "" : "opacity-60"}`} />
-                                    <span className="text-[11px] font-semibold leading-tight text-center">{t(`build.${b}`)}</span>
-                                    {!profile.build && suggested?.build === b && (
+                                <button key={sh} type="button" aria-pressed={profile.shape === sh}
+                                    onClick={() => updateProfile({ shape: profile.shape === sh ? undefined : sh })}
+                                    className={`relative rounded-2xl border-2 px-0.5 pt-2 pb-1.5 flex flex-col items-center gap-1 transition-colors ${active ? "border-[#FF7F50] bg-[#FF7F50]/5" : "border-transparent bg-[#F4F7F6]"}`}>
+                                    <BodyShape shape={sh} woman={profile.wear !== "men"} full={full} className={`h-24 w-auto transition-opacity ${active ? "" : "opacity-60"}`} />
+                                    <span className={`text-[11px] font-semibold leading-tight text-center ${active ? "text-[#1A2E4C]" : "text-[#636E72]"}`}>{t(`shape.${sh}${shapeSuffix}`)}</span>
+                                    {!profile.shape && suggested === sh && (
                                         <span className="absolute -top-2 inset-x-0 mx-auto w-fit text-[9px] font-bold bg-[#FF7F50] text-white rounded-full px-1.5">{t("me.suggested")}</span>
                                     )}
                                 </button>

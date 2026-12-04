@@ -86,8 +86,15 @@ export interface Item {
 
 export type Wear = "women" | "men" | "all";
 export type Fit = "slim" | "regular" | "loose";
-export type Build = "slim" | "average" | "athletic" | "curvy" | "heavy";
-export const BUILDS: Build[] = ["slim", "average", "athletic", "curvy", "heavy"];
+/**
+ * Body shape, from apparel research: FFIT for women (Simmons, Istook & Devarajan 2004)
+ * and the shapes used in men's sizing studies. "pear" is the triangle and "apple" the oval.
+ */
+export type Shape = "hourglass" | "pear" | "inverted" | "rectangle" | "apple" | "trapezoid";
+export const SHAPES_FOR: Record<"women" | "men", Shape[]> = {
+    women: ["hourglass", "pear", "inverted", "rectangle", "apple"],
+    men: ["inverted", "trapezoid", "rectangle", "pear", "apple"],
+};
 export const FITS: Fit[] = ["slim", "regular", "loose"];
 export type HeadwearPref = "cold" | "always" | "never";
 
@@ -113,7 +120,8 @@ export interface Profile {
     shoulderCm?: number;
     /** Optional weight in kg and body build, so the AI picture keeps their real shape. */
     weightKg?: number;
-    build?: Build;
+    hipCm?: number;
+    shape?: Shape;
     chestCm?: number;
     waistCm?: number;
     onboarded: boolean;

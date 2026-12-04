@@ -1,4 +1,4 @@
-import type { Category, Item, Profile } from "./wardrobe";
+import type { Category, Item, Profile, Shape } from "./wardrobe";
 
 /** Size groups people think in, worked out from the clothes they own. */
 export type SizeGroup = "tops" | "bottoms" | "dresses" | "outer" | "shoes";
@@ -44,47 +44,64 @@ export function ageFrom(birthYear?: number, now = new Date()): number | undefine
     return age > 0 && age < 120 ? age : undefined;
 }
 
-const BUILD_WORDS: Record<NonNullable<Profile["build"]>, string> = {
-    slim: "slim, narrow frame",
-    average: "average build",
-    athletic: "athletic, muscular build",
-    curvy: "curvy figure",
-    heavy: "heavy-set, larger body with a fuller belly and wider waist",
-};
+type ShapeProfile = Pick<Profile, "wear" | "heightCm" | "weightKg" | "chestCm" | "waistCm" | "hipCm" | "shoulderCm" | "shape">;
 
-/**
- * The body type the user's own measurements point to, if they entered enough.
- * BMI from height and weight; chest minus waist tells a V-shape or curves from a straight one.
- */
-export function inferBuild(profile: Pick<Profile, "wear" | "heightCm" | "weightKg" | "chestCm" | "waistCm">): { build: NonNullable<Profile["build"]>; bmi?: number } | undefined {
-    const { heightCm: h, weightKg: kg, chestCm: chest, waistCm: waist } = profile;
-    const woman = profile.wear === "women";
-    const bmi = h && kg ? kg / (h / 100) ** 2 : undefined;
-    const drop = chest && waist ? chest - waist : undefined;
-    const ratio = chest && waist ? waist / chest : undefined;
-    if (bmi === undefined && drop === undefined) return undefined;
-    const r = (build: NonNullable<Profile["build"]>) => ({ build, bmi: bmi && Math.round(bmi * 10) / 10 });
-    if ((bmi ?? 0) >= 30 || (ratio ?? 0) >= 0.97) return r("heavy");
-    if (bmi !== undefined && bmi < 18.5) return r("slim");
-    if (woman && drop !== undefined && drop >= 20 && (bmi ?? 23) >= 22) return r("curvy");
-    if (!woman && drop !== undefined && drop >= 16 && (bmi ?? 24) >= 22) return r("athletic");
-    if ((bmi ?? 0) >= 27) return r(woman ? "curvy" : "heavy");
-    if (bmi !== undefined && bmi < 20.5) return r("slim");
-    return r("average");
+export const bmiOf = (p: Pick<Profile, "heightCm" | "weightKg">) =>
+    p.heightCm && p.weightKg ? Math.round((p.weightKg / (p.heightCm / 100) ** 2) * 10) / 10 : undefined;
+
+/** How full the figure is, from BMI: scales the drawing and the words for the AI. */
+export function fullness(p: Pick<Profile, "heightCm" | "weightKg">): number {
+    const bmi = bmiOf(p);
+    if (!bmi) return 1;
+    return bmi < 18.5 ? 0.86 : bmi < 25 ? 1 : bmi < 30 ? 1.14 : 1.28;
 }
 
+/**
+ * Body shape from chest/bust, waist and hips (cm), following the FFIT rules for women
+ * and the chest–waist–hip rules used in men's apparel studies.
+ */
+export function inferShape(p: ShapeProfile): Shape | undefined {
+    const { chestCm: b, waistCm: w, hipCm: h } = p;
+    if (!b || !w) return undefined;
+    if (p.wear === "women") {
+        if (!h) return w >= b * 0.9 ? "apple" : undefined;
+        if (w >= Math.max(b, h) * 0.9) return "apple";
+        if (Math.abs(b - h) <= 5 && (b - w >= 23 || h - w >= 25)) return "hourglass";
+        if (h - b > 5) return "pear";
+        if (b - h > 5) return "inverted";
+        return "rectangle";
+    }
+    if (w >= b * 0.95) return "apple";
+    if (h && h - b > 3) return "pear";
+    const drop = b - w;
+    if (drop >= 15) return "inverted";
+    if (drop >= 8) return "trapezoid";
+    return "rectangle";
+}
+
+const SHAPE_WORDS: Record<Shape, string> = {
+    hourglass: "hourglass figure: bust and hips about the same width with a clearly narrower waist",
+    pear: "pear-shaped (triangle) body: hips and thighs wider than the shoulders and chest",
+    inverted: "inverted-triangle body: broad shoulders and chest, narrower waist and hips",
+    rectangle: "rectangle body: shoulders, waist and hips about the same width, little waist definition",
+    apple: "apple-shaped (oval) body: fuller middle, the waist as wide as or wider than the chest, with a rounded belly",
+    trapezoid: "trapezoid body: shoulders and chest a little wider than the waist and hips",
+};
+
 /** Plain words for body shape, from what the user entered (never shown to the user). */
-export function bodyShape(profile: Pick<Profile, "wear" | "heightCm" | "shoulderCm" | "weightKg" | "build" | "chestCm" | "waistCm">): string[] {
+export function bodyShape(p: ShapeProfile): string[] {
     const out: string[] = [];
-    const woman = profile.wear === "women";
-    const h = profile.heightCm;
+    const woman = p.wear === "women";
+    const h = p.heightCm;
     if (h) {
         if (h >= (woman ? 175 : 186)) out.push("tall");
         else if (h <= (woman ? 157 : 167)) out.push("short");
     }
-    const build = profile.build ?? inferBuild(profile)?.build;
-    if (build) out.push(BUILD_WORDS[build]);
-    const s = profile.shoulderCm;
+    const bmi = bmiOf(p);
+    if (bmi) out.push(bmi < 18.5 ? "very slim" : bmi < 25 ? "normal weight" : bmi < 30 ? "overweight, solid and fuller build" : "heavy-set, large body with a full belly");
+    const shape = p.shape ?? inferShape(p);
+    if (shape) out.push(SHAPE_WORDS[shape]);
+    const s = p.shoulderCm;
     if (s) {
         if (s >= (woman ? 42 : 49)) out.push("broad shoulders");
         else if (s <= (woman ? 36 : 42)) out.push("narrow shoulders");
@@ -94,7 +111,7 @@ export function bodyShape(profile: Pick<Profile, "wear" | "heightCm" | "shoulder
 
 /** Short English description of the person for the AI try-on (never shown to the user). */
 export function personSummary(
-    profile: Pick<Profile, "wear" | "birthYear" | "heightCm" | "shoulderCm" | "chestCm" | "waistCm" | "weightKg" | "build">,
+    profile: Pick<Profile, "wear" | "birthYear" | "heightCm" | "shoulderCm" | "chestCm" | "waistCm" | "hipCm" | "weightKg" | "shape">,
     items: Item[],
 ): string {
     const parts: string[] = [];
@@ -108,6 +125,7 @@ export function personSummary(
     if (profile.shoulderCm) parts.push(`shoulders ${profile.shoulderCm} cm wide`);
     if (profile.chestCm) parts.push(`chest ${profile.chestCm} cm`);
     if (profile.waistCm) parts.push(`waist ${profile.waistCm} cm`);
+    if (profile.hipCm) parts.push(`hips ${profile.hipCm} cm`);
     const sizes = usualSizes(items).map((s) => `${s.group} ${s.size}`);
     if (sizes.length) parts.push(`usually wears size ${sizes.join(", ")}`);
     return parts.join(", ");
