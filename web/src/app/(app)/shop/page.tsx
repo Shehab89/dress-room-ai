@@ -11,11 +11,14 @@ import { MOODS, seasonBand, tempBand, unworn, type Mood, type TempBand } from "@
 import { getWeather } from "@/lib/weather";
 import { CATEGORIES, OCCASIONS, type Category, type Item, type Occasion } from "@/lib/wardrobe";
 import { ItemVisual } from "@/components/item-visual";
-import { Card, Chip, buttonClass } from "@/components/ui-kit";
+import { Button, Card, Chip, buttonClass } from "@/components/ui-kit";
+import { PreviewSheet } from "@/components/preview-sheet";
 
 export default function ShopPage() {
     const { t, label, lang, items, profile, region, money } = useStore();
     const [filter, setFilter] = useState<Category | "all">("all");
+    // A shop idea tried on with the look it completes; more store pieces can be added in the sheet.
+    const [trying, setTrying] = useState<{ pairs: Item[]; extras: Item[] } | null>(null);
     const [occasion, setOccasion] = useState<Occasion>("everyday");
     const [mood, setMood] = useState<Mood | undefined>();
 
@@ -140,6 +143,9 @@ export default function ShopPage() {
                                         {pairs.map((p) => <ItemVisual key={p.id} item={p} compact className="w-14 h-16 rounded-xl" />)}
                                     </div>
                                     <p className="text-xs text-[#636E72] mt-1.5">{[item, ...pairs].map((p) => label(p)).join(" + ")}</p>
+                                    <Button variant="outline" className="w-full !min-h-10 mt-3 text-sm" onClick={() => setTrying({ pairs, extras: [item] })}>
+                                        <Sparkles className="w-4 h-4 text-[#FF7F50]" />{t("shop.tryWithLook")}
+                                    </Button>
                                 </div>
                             )}
 
@@ -163,6 +169,7 @@ export default function ShopPage() {
                     </li>
                 ))}
             </ul>
+            {trying && <PreviewSheet open onClose={() => setTrying(null)} items={trying.pairs} extras={trying.extras} />}
             {ideas.length > 0 && <p className="text-xs text-[#636E72] text-center">{t("shop.realNote", { budget: money(profile.budget) })}</p>}
 
             {toSell.length > 0 && (

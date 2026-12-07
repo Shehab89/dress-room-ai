@@ -8,6 +8,7 @@ import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
 import { fullness, inferShape, personSummary } from "@/lib/sizes";
 import { BodyShape } from "./body-shape";
+import { StoreProducts, withExtras } from "./store-product";
 import type { Item } from "@/lib/wardrobe";
 import { Button, Sheet, buttonClass } from "./ui-kit";
 
@@ -51,8 +52,15 @@ function progressStep(s: number, cold: boolean): string {
     return "preview.step.finish";
 }
 
+const NO_EXTRAS: Item[] = [];
+
 /** "See it on me": AI image of the user wearing the outfit (needs the AI engine). */
-export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: Item[] }) {
+export function PreviewSheet({ open, onClose, items: base, extras: initialExtras = NO_EXTRAS }: { open: boolean; onClose: () => void; items: Item[]; extras?: Item[] }) {
+    // Store pieces added to this look (a product link, a shop idea or something just bought).
+    const [extras, setExtras] = useState<Item[]>(initialExtras);
+    const [extrasFor, setExtrasFor] = useState(initialExtras);
+    if (initialExtras !== extrasFor) { setExtrasFor(initialExtras); setExtras(initialExtras); }
+    const items = withExtras(base, extras);
     const { t, lang, profile, updateProfile, items: wardrobe } = useStore();
     const fileRef = useRef<HTMLInputElement>(null);
     const [result, setResult] = useState<string | null>(null);
@@ -177,6 +185,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                                 </div>
                             )}
                         </div>
+                        <StoreProducts extras={extras} setExtras={(x) => { setExtras(x); setResult(null); }} disabled={loading} />
                         {fromCache && result && <p className="text-xs text-[#636E72]">{t("preview.cached")}</p>}
                         {error && <p role="alert" className="flex gap-2 text-sm text-red-600"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
                         {result ? (
