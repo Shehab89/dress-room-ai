@@ -98,3 +98,15 @@ export async function productFromLink(url: string, signal?: AbortSignal): Promis
     const response = await post("/api/items/from-link", form, signal);
     return response.json();
 }
+
+// The engine sleeps when nobody has used it for a while (free hosting) and takes
+// up to a minute to wake. Ping it as soon as the app opens so it's awake by the
+// time someone taps "See it on me".
+let lastWake = 0;
+let awake = false;
+export const engineAwake = () => awake;
+export function wakeEngine(): void {
+    if (!ENGINE_SET || typeof window === "undefined" || Date.now() - lastWake < 5 * 60_000) return;
+    lastWake = Date.now();
+    fetch(`${AI_ENGINE_URL}/`, { method: "GET", cache: "no-store" }).then((r) => { awake = r.ok; }).catch(() => { awake = false; });
+}

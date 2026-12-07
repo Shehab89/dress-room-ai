@@ -13,6 +13,7 @@ export function SiteFooter() {
                     <Link href="/about" className="hover:text-[#1A2E4C]">{t("footer.about")}</Link>
                     <Link href="/privacy" className="hover:text-[#1A2E4C]">{t("footer.privacy")}</Link>
                     <Link href="/start" className="hover:text-[#1A2E4C]">{t("footer.start")}</Link>
+                    <Link href="/install" className="hover:text-[#1A2E4C]">{t("install.android")} · {t("install.ios")}</Link>
                 </nav>
             </div>
         </footer>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles, UserRound } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { generateTryOn, AiEngineError } from "@/lib/ai-engine";
+import { generateTryOn, AiEngineError, engineAwake, wakeEngine } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
 import { describe } from "@/lib/stylist";
 import { fullness, inferShape, personSummary } from "@/lib/sizes";
@@ -39,6 +39,18 @@ async function keepLook(key: string | null, blob: Blob) {
     } catch { /* storage full or blocked: not worth failing over */ }
 }
 
+// Rough timings: about 20 s to draw the look, plus up to 50 s when the engine was asleep.
+const expected = (cold: boolean) => (cold ? 65 : 22);
+/** Progress that slows near the end instead of stopping at 100%. */
+const progressPercent = (s: number, cold: boolean) => Math.round(95 * (1 - Math.exp(-s / (expected(cold) / 2))));
+function progressStep(s: number, cold: boolean): string {
+    const warm = cold ? 45 : 0;
+    if (s < warm) return "preview.step.wake";
+    if (s - warm < 6) return "preview.step.read";
+    if (s - warm < 16) return "preview.step.dress";
+    return "preview.step.finish";
+}
+
 /** "See it on me": AI image of the user wearing the outfit (needs the AI engine). */
 export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose: () => void; items: Item[] }) {
     const { t, lang, profile, updateProfile, items: wardrobe } = useStore();
@@ -55,6 +67,16 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
     const blobRef = useRef<Blob | null>(null);
 
     useEffect(() => () => abortRef.current?.abort(), []);
+    useEffect(() => { if (open) wakeEngine(); }, [open]);
+    // Seconds since "Generate", for the progress bar and messages.
+    const [elapsed, setElapsed] = useState(0);
+    const coldStart = useRef(false);
+    useEffect(() => {
+        if (!loading) return;
+        const started = Date.now();
+        const id = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 500);
+        return () => { clearInterval(id); setElapsed(0); };
+    }, [loading]);
     useEffect(() => () => { if (result) URL.revokeObjectURL(result); }, [result]);
 
     const close = () => { abortRef.current?.abort(); setLoading(false); setError(null); setResult(null); onClose(); };
@@ -70,6 +92,7 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
         const ctrl = new AbortController();
         abortRef.current = ctrl;
         setLoading(true); setError(null); setResult(null); setFromCache(false);
+        coldStart.current = !engineAwake();
         try {
             // Pieces with a photo are sent as pictures so the AI copies the real garment;
             // the text lists them in the same order, then the rest.
@@ -146,8 +169,11 @@ export function PreviewSheet({ open, onClose, items }: { open: boolean; onClose:
                             {loading && (
                                 <div className="absolute inset-0 bg-white/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-center p-6">
                                     <Loader2 className="w-8 h-8 animate-spin text-[#FF7F50]" />
-                                    <p className="font-semibold">{t("preview.working")}</p>
-                                    <p className="text-sm text-[#636E72]">{t("preview.wait")}</p>
+                                    <p className="font-semibold">{t(progressStep(elapsed, coldStart.current))}</p>
+                                    <div className="w-full max-w-56 h-2 rounded-full bg-[#1A2E4C]/10 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent(elapsed, coldStart.current)}>
+                                        <div className="h-full bg-[#FF7F50] transition-all duration-500" style={{ width: `${progressPercent(elapsed, coldStart.current)}%` }} />
+                                    </div>
+                                    <p className="text-sm text-[#636E72]">{t(coldStart.current && elapsed < 40 ? "preview.waitCold" : "preview.wait")} · {elapsed}s</p>
                                 </div>
                             )}
                         </div>

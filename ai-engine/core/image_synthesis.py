@@ -6,6 +6,8 @@ import requests
 from dotenv import load_dotenv
 from fastapi import HTTPException
 
+from core.face_crop import crop_face
+
 # ==========================================
 # Nano Banana 2 (Gemini image model) integration
 # ==========================================
@@ -111,6 +113,7 @@ def _feet_rule(pieces: list[str], n_garments: int, first: int = 2) -> str:
 def build_tryon_instruction(
     garment_prompt: str, person: str = "", n_garments: int = 0, gender: str = "", variant: int = 0,
     mannequin: bool = False,
+    has_face: bool = False,
 ) -> str:
     """Instruction for a full-length, standing "model shot" of the user in the outfit.
 
@@ -124,6 +127,8 @@ def build_tryon_instruction(
     a photo. The garment images then start at image 1.
     """
     first = 1 if mannequin else 2
+    if has_face and not mannequin:
+        first = 3
     pieces = _split_outfit(garment_prompt)
     listed = "\n".join(
         f"- {_plain(piece)}" + (f" (exactly as in image {i + first})" if i < n_garments else "")
@@ -160,7 +165,11 @@ def build_tryon_instruction(
         + copy_rules +
         "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
         "the shoes, socks or clothes the person wears in image 1.\n"
-        "- Keep the person's face, hair, skin tone and age exactly as in image 1.\n"
+        "- Identity comes first: the result must be unmistakably the same person as in image 1"
+        + (" and the face close-up in image 2" if has_face else "") + ". Copy their face exactly: face shape, "
+        "eyes, eyebrows, nose, lips, jaw, beard or moustache, skin tone, marks, glasses, hair or head covering "
+        "and age. Do not beautify, slim, smooth, de-age or restyle the face or hair, and do not change the expression "
+        "into someone else's.\n"
         "- Body: keep their real body exactly. Same weight, belly, hips, arm and leg thickness, shoulder width "
         "and height as in image 1 and the description. If they are heavy-set, short, tall, broad or slim, show "
         "that honestly. Never slim them down, lengthen their legs, add muscle or change their proportions. "
@@ -170,8 +179,8 @@ def build_tryon_instruction(
         "(slim, regular or loose), with realistic drape, sleeve and hem length.\n"
         f"Photo: a fashion lookbook shot of this same person {pose}. Setting: {setting}. "
         "Whole body visible from the top of the head to the shoes, never sitting, never cropped. "
-        "Polished, professional quality: flattering light, neat hair, subtle natural retouching, garments "
-        "steamed and crease-free, while the face stays clearly theirs. The setting stays softly in the "
+        "Polished, professional quality: flattering light and garments steamed and crease-free, with no "
+        "retouching of the face, which stays exactly theirs. The setting stays softly in the "
         "background and never covers the outfit. Sharp focus on the person, photorealistic, no text or "
         "watermark. Portrait 3:4 framing."
     )
@@ -318,16 +327,22 @@ def generate_virtual_tryon(
     pieces = _split_outfit(garment_prompt)
     mannequin = user_image_bytes is None
     first = 1 if mannequin else 2
-    parts = [{"text": build_tryon_instruction(garment_prompt, person, len(garment_images), gender, variant, mannequin)}]
+    face = None if mannequin else crop_face(user_image_bytes)
+    if face is not None:
+        first = 3
+    parts = [{"text": build_tryon_instruction(
+        garment_prompt, person, len(garment_images), gender, variant, mannequin, has_face=face is not None)}]
     if not mannequin:
         parts += [{"text": "Image 1: the person."}, image_part(user_image_bytes)]
+    if face is not None:
+        parts += [{"text": "Image 2: close-up of the same person's face. Their face in the result must match it."}, image_part(face)]
     for i, g in enumerate(garment_images):
         piece = pieces[i] if i < len(pieces) else "garment"
         where = " on both feet" if _is_shoes(piece) else ""
         parts += [{"text": f"Image {i + first}: the exact {_plain(piece)} to wear{where}."}, image_part(g)]
     logger.info(
-        "Try-on: %d pieces, %d photos, shoes %s",
-        len(pieces), len(garment_images),
+        "Try-on: %d pieces, %d photos, face close-up %s, shoes %s",
+        len(pieces), len(garment_images), face is not None,
         next(("photo" if i < len(garment_images) else "text only" for i, p in enumerate(pieces) if _is_shoes(p)), "none"),
     )
     # Lower temperature: copy the garments faithfully rather than invent.

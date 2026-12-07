@@ -12,6 +12,12 @@ router = APIRouter(prefix="/api/tryon", tags=["Virtual Try-On"])
 MAX_PROMPT_LENGTH = 800
 MAX_PERSON_LENGTH = 600
 MAX_GARMENTS = 6
+GARMENT_SIDE = 768
+
+
+def _shrink(image, side: int):
+    image.thumbnail((side, side))
+    return image
 
 
 # Sync endpoint: the outbound HTTP call is blocking, so it runs in the thread pool.
@@ -44,7 +50,8 @@ def process_virtual_tryon(
     image_bytes = to_jpeg(load_image(read_upload(file))) if file is not None else None
     if len(garments) > MAX_GARMENTS:
         raise HTTPException(status_code=400, detail=f"Too many garment photos (max {MAX_GARMENTS}).")
-    garment_bytes = [to_jpeg(load_image(read_upload(g))) for g in garments]
+    # Garment photos only need to show the piece; smaller is faster to send and to read.
+    garment_bytes = [to_jpeg(_shrink(load_image(read_upload(g)), GARMENT_SIDE), quality=85) for g in garments]
     person = person.strip()[:MAX_PERSON_LENGTH]
     gender = gender if gender in ("women", "men") else ""
 

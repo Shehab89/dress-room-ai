@@ -7,6 +7,7 @@ import { Sun, CalendarDays, Shirt, ShoppingBag, User } from "lucide-react";
 import { BrandLogo } from "./brand-logo";
 import { LangToggle } from "./lang-toggle";
 import { useStore } from "@/lib/store";
+import { wakeEngine } from "@/lib/ai-engine";
 
 const TABS = [
     { href: "/today", icon: Sun, key: "nav.today" },
@@ -21,6 +22,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const path = usePathname();
     const router = useRouter();
 
+    // Wake the AI engine early so "See it on me" doesn't wait for it to start.
+    useEffect(() => { wakeEngine(); }, [path]);
     // First visit (for example opened from the home-screen icon): set up first.
     useEffect(() => {
         if (ready && !profile.onboarded) router.replace("/start");
