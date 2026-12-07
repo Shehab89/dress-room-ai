@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles, Star, UserRound } from "lucide-react";
 import Link from "next/link";
-import { accountsEnabled } from "@/lib/auth";
+import { accountsEnabled, aiCreditsLeft } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { generateTryOn, AiEngineError, engineAwake, wakeEngine } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
@@ -69,6 +69,16 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [fromCache, setFromCache] = useState(false);
+    // AI pictures left for this tester (-1 unlimited, null unknown), and whether they must sign in first.
+    const [credits, setCredits] = useState<number | null>(null);
+    const [needAccount, setNeedAccount] = useState(false);
+    useEffect(() => {
+        if (!open) return;
+        aiCreditsLeft().then(setCredits, () => setCredits(null));
+        const onCredits = (e: Event) => setCredits((e as CustomEvent<number>).detail);
+        window.addEventListener("dr:credits", onCredits);
+        return () => window.removeEventListener("dr:credits", onCredits);
+    }, [open]);
     const abortRef = useRef<AbortController | null>(null);
     const lastVariant = useRef(0);
     // No photo of themselves: show the outfit on a faceless mannequin with their build.
@@ -101,7 +111,7 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
         abortRef.current?.abort();
         const ctrl = new AbortController();
         abortRef.current = ctrl;
-        setLoading(true); setError(null); setResult(null); setFromCache(false);
+        setLoading(true); setError(null); setNeedAccount(false); setResult(null); setFromCache(false);
         coldStart.current = !engineAwake();
         try {
             // Pieces with a photo are sent as pictures so the AI copies the real garment;
@@ -132,7 +142,9 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
         } catch (e) {
             if ((e as Error).name === "AbortError") return;
             // Engine messages are English; only show them when there's no translated equivalent.
-            if (e instanceof AiEngineError && e.status === 503) setError(t("preview.notConfigured"));
+            if (e instanceof AiEngineError && e.status === 401) { setError(t("preview.signInNeeded")); setNeedAccount(true); }
+            else if (e instanceof AiEngineError && e.status === 403) { setError(t("preview.noCredits")); setCredits(0); }
+            else if (e instanceof AiEngineError && e.status === 503) setError(t("preview.notConfigured"));
             else if (e instanceof AiEngineError && e.status === 402) setError(t("preview.needsBilling"));
             else if (e instanceof AiEngineError && lang === "en") setError(e.message);
             else setError(t("preview.error"));
@@ -190,6 +202,9 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
                         <StoreProducts extras={extras} setExtras={(x) => { setExtras(x); setResult(null); }} disabled={loading} />
                         {fromCache && result && <p className="text-xs text-[#636E72]">{t("preview.cached")}</p>}
                         {error && <p role="alert" className="flex gap-2 text-sm text-red-600"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
+                        {needAccount && <div className="grid grid-cols-2 gap-3"><Link href="/signup" className={buttonClass("primary")}>{t("auth.create")}</Link><Link href="/signin" className={buttonClass("outline")}>{t("auth.signIn")}</Link></div>}
+                        {credits !== null && credits >= 0 && <p className={`text-xs text-center ${credits === 0 ? "text-red-600 font-semibold" : "text-[#636E72]"}`}>{t("preview.creditsLeft", { n: credits })}</p>}
+                        {credits === 0 && !result && <Link href="/feedback" className={buttonClass("accent", "w-full")}><Star className="w-4 h-4" />{t("fb.cta")}</Link>}
                         {result ? (
                             <>
                             <Button className="w-full !bg-[#25D366] !text-white" onClick={share}><Share2 className="w-4 h-4" />{t("preview.share")}</Button>

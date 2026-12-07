@@ -1,6 +1,7 @@
 // Client for the Dress Room FastAPI engine (ai-engine/).
 
 import { analysisOptions, type ItemAnalysis } from "./item-ai";
+import { accessToken } from "./auth";
 
 const AI_ENGINE_URL = (process.env.NEXT_PUBLIC_AI_ENGINE_URL ?? "http://localhost:8000").replace(/\/$/, "");
 // A live site without an engine address has no AI features: say so instead of calling localhost.
@@ -28,7 +29,9 @@ async function post(path: string, body: FormData, signal?: AbortSignal): Promise
     if (!ENGINE_SET) throw new AiEngineError("The AI engine isn't set up on this site yet.", 503);
     let response: Response;
     try {
-        response = await fetch(`${AI_ENGINE_URL}${path}`, { method: "POST", body, signal });
+        // The engine counts each tester's AI pictures against their account.
+        const token = await accessToken().catch(() => null);
+        response = await fetch(`${AI_ENGINE_URL}${path}`, { method: "POST", body, signal, headers: token ? { Authorization: `Bearer ${token}` } : undefined });
     } catch (err) {
         if ((err as Error).name === "AbortError") throw err;
         throw new AiEngineError("Can't reach the Dress Room AI engine. Check your connection and try again.");
@@ -69,6 +72,8 @@ export async function generateTryOn(
     if (extra.gender) form.append("gender", extra.gender);
     if (extra.variant !== undefined) form.append("variant", String(extra.variant));
     const response = await post("/api/tryon/generate", form, signal);
+    const left = response.headers.get("X-Credits-Left");
+    if (left !== null && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("dr:credits", { detail: Number(left) }));
     return response.blob();
 }
 

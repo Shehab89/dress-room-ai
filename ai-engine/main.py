@@ -29,7 +29,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
-    expose_headers=["X-Photo-Method"],
+    expose_headers=["X-Photo-Method", "X-Credits-Left"],
 )
 
 app.include_router(biometrics.router)

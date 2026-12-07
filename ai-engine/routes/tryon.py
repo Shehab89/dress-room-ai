@@ -1,6 +1,8 @@
 import logging
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, Response, UploadFile
+
+from core.credits import require_credit, spend_credit, token_from
 
 from core.image_synthesis import generate_virtual_tryon
 from core.image_utils import load_image, read_upload, to_jpeg
@@ -29,6 +31,7 @@ def process_virtual_tryon(
     person: str = Form(""),
     gender: str = Form(""),
     variant: int = Form(0),
+    authorization: str | None = Header(None),
 ):
     """Full-length photo of the user, standing, wearing the outfit.
 
@@ -44,6 +47,10 @@ def process_virtual_tryon(
             status_code=400,
             detail=f"The clothing description is too long (max {MAX_PROMPT_LENGTH} characters).",
         )
+
+    # Each tester has a limited number of AI pictures (see core/credits.py).
+    token = token_from(authorization)
+    require_credit(token)
 
     # Normalise to an upright, reasonably sized JPEG; the engine expects JPEG.
     # No photo of the user: show the outfit on a faceless mannequin with their build.
@@ -63,4 +70,5 @@ def process_virtual_tryon(
         logger.exception("Unexpected try-on failure")
         raise HTTPException(status_code=500, detail="Something went wrong while generating your look.")
 
-    return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store"})
+    left = spend_credit(token)
+    return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store", "X-Credits-Left": str(left)})

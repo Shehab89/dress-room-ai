@@ -1,8 +1,9 @@
 import logging
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from core.credits import credits_left, spend_credit, token_from
 from core.cutout import CutoutError, tidy_photo
 from core.image_synthesis import clean_product_photo
 from core.image_utils import load_image, read_upload, to_jpeg
@@ -22,6 +23,7 @@ FALLBACK_STATUS = {402, 429, 502, 503, 504}
 async def clean_photo(
     file: UploadFile = File(...),
     description: str = Form(""),
+    authorization: str | None = Header(None),
 ):
     """Return a clean product photo of the garment in the upload.
 
@@ -30,9 +32,19 @@ async def clean_photo(
     """
     description = description.strip()[:MAX_DESCRIPTION_LENGTH]
     image_bytes = to_jpeg(load_image(read_upload(file)))
+    token = token_from(authorization)
+    left = -1
     try:
+        # AI pictures are limited per tester; without credit (or signed out) use the free cut-out.
+        try:
+            has_credit = await run_in_threadpool(credits_left, token) != 0
+        except HTTPException:
+            has_credit = False
+        if not has_credit:
+            raise HTTPException(status_code=402, detail="no_credits")
         content, media_type = await run_in_threadpool(clean_product_photo, image_bytes, description)
         method = "ai"
+        left = await run_in_threadpool(spend_credit, token)
     except HTTPException as exc:
         if exc.status_code not in FALLBACK_STATUS:
             raise
@@ -51,5 +63,5 @@ async def clean_photo(
     return Response(
         content=content,
         media_type=media_type,
-        headers={"Cache-Control": "no-store", "X-Photo-Method": method},
+        headers={"Cache-Control": "no-store", "X-Photo-Method": method, "X-Credits-Left": str(left)},
     )

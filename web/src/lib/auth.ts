@@ -141,3 +141,19 @@ export async function loadFeedback(): Promise<FeedbackRow[] | null> {
     if (error) throw new AuthError("generic");
     return data as FeedbackRow[];
 }
+
+// ---- AI picture credit (limited while testing) --------------------------------
+
+/** The signed-in user's token, sent to the AI engine so it can count their pictures. */
+export async function accessToken(): Promise<string | null> {
+    if (!accountsEnabled) return null;
+    const { data } = await sb().auth.getSession();
+    return data.session?.access_token ?? null;
+}
+
+/** AI pictures left: -1 unlimited, null when unknown (signed out or offline). */
+export async function aiCreditsLeft(): Promise<number | null> {
+    if (!accountsEnabled || !(await accessToken())) return null;
+    const { data, error } = await sb().rpc("ai_credits_left");
+    return error || typeof data !== "number" ? null : data;
+}
