@@ -18,7 +18,7 @@ const TABS = [
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-    const { t, ready, saveError, profile } = useStore();
+    const { t, ready, saveError, profile, syncing } = useStore();
     const path = usePathname();
     const router = useRouter();
 
@@ -26,8 +26,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useEffect(() => { wakeEngine(); }, [path]);
     // First visit (for example opened from the home-screen icon): set up first.
     useEffect(() => {
-        if (ready && !profile.onboarded) router.replace("/start");
-    }, [ready, profile.onboarded, router]);
+        if (ready && !syncing && !profile.onboarded) router.replace("/start");
+    }, [ready, syncing, profile.onboarded, router]);
 
     return (
         <div className="min-h-screen bg-[#F4F7F6] text-[#1A2E4C] pb-24 md:pb-0">

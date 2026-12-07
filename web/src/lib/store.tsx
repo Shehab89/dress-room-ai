@@ -2,6 +2,7 @@
 
 // App state kept on the user's device (localStorage) until accounts exist.
 
+import { loadCloset, saveCloset, useAccount } from "./auth";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEFAULT_PROFILE, today, type Item, type Profile } from "./wardrobe";
 import { dict, type Lang, type TKey } from "./i18n";
@@ -31,11 +32,15 @@ interface Store {
     region: Region;
     /** A budget in euros, shown in the user's local money ("240 ر.س", "€60"). */
     money: (eur: number) => string;
+    /** Loading the signed-in person's wardrobe from their account. */
+    syncing: boolean;
 }
 
 const Ctx = createContext<Store | null>(null);
 
 const KEYS = { profile: "dr:profile", items: "dr:items", lang: "dr:lang", events: "dr:events" };
+/** Which account the wardrobe on this phone belongs to (none: not signed in yet). */
+const OWNER = "dr:owner";
 
 function read<T>(key: string, fallback: T): T {
     try {
@@ -168,6 +173,67 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setEvents([]);
     }, []);
 
+    // ---- Account sync: each signed-in person gets their own wardrobe, on any phone.
+    const account = useAccount();
+    const [syncedFor, setSyncedFor] = useState<string | null>(null);
+    const [syncFailed, setSyncFailed] = useState(false);
+    const syncing = account === undefined || (!!account && syncedFor !== account.id && !syncFailed);
+    useEffect(() => {
+        if (!ready || !account || syncedFor === account.id) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const remote = await loadCloset(account.id);
+                if (cancelled) return;
+                const owner = read<string | null>(OWNER, null);
+                const localIsTheirs = owner === account.id;
+                const localIsGuest = !owner;
+                if (remote && (remote.items.length || (remote.profile as Partial<Profile>).onboarded)) {
+                    // Their saved wardrobe wins; a guest's unsaved pieces on this phone are kept too.
+                    const remoteItems = remote.items as Item[];
+                    const keepLocal = localIsGuest || localIsTheirs ? items.filter((i) => !remoteItems.some((r) => r.id === i.id)) : [];
+                    const nextItems = [...keepLocal, ...remoteItems];
+                    // Their own photo stays on the phone it was taken on.
+                    const nextProfile = { ...DEFAULT_PROFILE, ...(remote.profile as Partial<Profile>), photo: localIsTheirs ? profile.photo : undefined };
+                    setProfile(nextProfile); write(KEYS.profile, nextProfile);
+                    setItems(nextItems); write(KEYS.items, nextItems);
+                    const nextEvents = remote.events as PlanEvent[];
+                    setEvents(nextEvents); write(KEYS.events, nextEvents);
+                } else if (!localIsGuest && !localIsTheirs) {
+                    // Someone else's wardrobe is on this phone: start fresh for the new person.
+                    setProfile(DEFAULT_PROFILE); write(KEYS.profile, DEFAULT_PROFILE);
+                    setItems([]); write(KEYS.items, []);
+                    setEvents([]); write(KEYS.events, []);
+                }
+                write(OWNER, account.id);
+                setSyncedFor(account.id);
+            } catch { if (!cancelled) setSyncFailed(true); /* offline: keep working on the phone, try again next time */ }
+        })();
+        return () => { cancelled = true; };
+    }, [ready, account, syncedFor, items, profile.photo]);
+
+    // Save changes to the account a moment after they happen.
+    useEffect(() => {
+        if (!account || syncedFor !== account.id) return;
+        const id = setTimeout(() => {
+            const { photo: _photo, ...shared } = profile;
+            void _photo;
+            saveCloset(account.id, { profile: shared, items, events }).catch(() => { /* retried on the next change */ });
+        }, 1500);
+        return () => clearTimeout(id);
+    }, [account, syncedFor, profile, items, events]);
+
+    // Signed out: clear this phone so the next person starts with their own wardrobe.
+    const [prevAccount, setPrevAccount] = useState<typeof account>(undefined);
+    if (account !== prevAccount) {
+        setPrevAccount(account);
+        if (prevAccount && account === null) {
+            try { [KEYS.profile, KEYS.items, KEYS.events, OWNER].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+            if (typeof caches !== "undefined") void caches.delete("dr-tryon-v1").catch(() => {});
+            setProfile(DEFAULT_PROFILE); setItems([]); setEvents([]); setSyncedFor(null);
+        }
+    }
+
     const region = useMemo<Region>(
         () => profile.region ?? guessRegion(profile.city?.name, typeof navigator !== "undefined" ? navigator.language : undefined),
         [profile.region, profile.city?.name],
@@ -175,8 +241,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const money = useCallback((eur: number) => formatMoney(eur, region, lang), [region, lang]);
 
     const value = useMemo<Store>(() => ({
-        ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents, region, money,
-    }), [ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents, region, money]);
+        ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents, region, money, syncing,
+    }), [ready, lang, setLang, t, label, profile, updateProfile, items, addItems, updateItem, removeItem, markWorn, resetAll, saveError, events, saveEvents, region, money, syncing]);
 
     return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

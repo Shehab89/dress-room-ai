@@ -99,3 +99,20 @@ export async function joinWaitlist(email: string, interest: "waitlist" | "premiu
     if (error.code === "23514") throw new AuthError("email");
     throw new AuthError("generic");
 }
+
+// ---- Wardrobe saved to the account ------------------------------------------
+// Signed-in users keep their profile, clothes and plans in their account, so each
+// friend has their own wardrobe on any phone. Their own body photo is never uploaded.
+
+export interface Closet { profile: Record<string, unknown>; items: unknown[]; events: unknown[] }
+
+export async function loadCloset(userId: string): Promise<Closet | null> {
+    const { data, error } = await sb().from("closets").select("profile, items, events").eq("user_id", userId).maybeSingle();
+    if (error) throw new AuthError("generic");
+    return data as Closet | null;
+}
+
+export async function saveCloset(userId: string, closet: Closet): Promise<void> {
+    const { error } = await sb().from("closets").upsert({ user_id: userId, ...closet, updated_at: new Date().toISOString() });
+    if (error) throw new AuthError("generic");
+}

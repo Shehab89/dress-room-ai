@@ -54,6 +54,11 @@ export default function InstallPage() {
                     <p className="text-[#636E72]">{t("install.lead")}</p>
                 </div>
                 {device === "ios" ? <>{ios}{android}</> : <>{android}{ios}</>}
+                <section className="bg-white rounded-3xl p-6 space-y-3 border border-[#1A2E4C]/5">
+                    <h2 className="text-xl font-bold">{t("install.accountTitle")}</h2>
+                    <p className="text-sm text-[#636E72]">{t("install.accountBody")}</p>
+                    <Link href="/signup" className={buttonClass("primary", "w-full")}>{t("auth.create")}</Link>
+                </section>
                 <button type="button" onClick={shareLink} className={buttonClass("outline", "w-full")}><Share2 className="w-4 h-4" />{t("install.share")}</button>
                 <p className="text-center"><Link href="/" className="text-sm font-semibold underline text-[#636E72]">{t("install.web")}</Link></p>
             </main>

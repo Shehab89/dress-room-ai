@@ -20,7 +20,7 @@ export default function SignInPage() {
         setBusy(true); setError(null);
         try {
             await signIn(email, password);
-            router.push(profile.onboarded ? "/today" : "/start");
+            router.push("/today"); // the app loads their wardrobe, then sends new people to set-up
         } catch (err) {
             setError(`auth.err.${err instanceof AuthError ? err.code : "generic"}`);
             setBusy(false);
