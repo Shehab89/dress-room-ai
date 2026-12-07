@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles, UserRound } from "lucide-react";
+import { AlertCircle, Download, ImagePlus, Loader2, Share2, Sparkles, Star, UserRound } from "lucide-react";
+import Link from "next/link";
+import { accountsEnabled } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { generateTryOn, AiEngineError, engineAwake, wakeEngine } from "@/lib/ai-engine";
 import { dataUrlToBlob, fileToDataUrl } from "@/lib/images";
@@ -195,6 +197,7 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
                                 <a href={result} download="dress-room-look.png" className={buttonClass("outline", "flex-1")}><Download className="w-4 h-4" />{t("preview.save")}</a>
                                 <Button className="flex-1" onClick={() => generate(true)}>{t("preview.again")}</Button>
                             </div>
+                            {accountsEnabled && <Link href="/feedback" className="flex items-center justify-center gap-1.5 text-sm font-semibold text-[#FF7F50] underline underline-offset-4"><Star className="w-4 h-4" />{t("fb.afterTryon")}</Link>}
                             </>
                         ) : (
                             <div className="flex gap-3">

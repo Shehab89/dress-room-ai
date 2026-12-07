@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ImagePlus, LogOut, Trash2, UserRound } from "lucide-react";
+import { ImagePlus, LogOut, MessageSquareHeart, Trash2, UserRound } from "lucide-react";
 import { accountsEnabled, signOut, useAccount } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
@@ -62,6 +62,14 @@ export default function MePage() {
                             </div>
                         </>
                     )}
+                </Card>
+            )}
+
+            {accountsEnabled && (
+                <Card className="space-y-3 border-2 border-[#FF7F50]/30">
+                    <h2 className="text-lg font-bold flex items-center gap-2"><MessageSquareHeart className="w-5 h-5 text-[#FF7F50]" />{t("fb.cardTitle")}</h2>
+                    <p className="text-sm text-[#636E72]">{t("fb.cardBody")}</p>
+                    <Link href="/feedback" className={buttonClass("accent", "w-full")}>{t("fb.cta")}</Link>
                 </Card>
             )}
 

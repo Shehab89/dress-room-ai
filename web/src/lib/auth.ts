@@ -116,3 +116,28 @@ export async function saveCloset(userId: string, closet: Closet): Promise<void> 
     const { error } = await sb().from("closets").upsert({ user_id: userId, ...closet, updated_at: new Date().toISOString() });
     if (error) throw new AuthError("generic");
 }
+
+// ---- Tester survey ----------------------------------------------------------
+// Anyone can send answers (signed in or not); only admins can read them.
+
+export interface FeedbackAnswers {
+    overall?: number; tryon_quality?: number; tryon_speed?: number; face_match?: number;
+    outfits?: number; store_tryon?: number; ease?: number; nps?: number;
+    would_pay?: "yes" | "maybe" | "no"; price?: string; best?: string; improve?: string; contact?: string;
+}
+export interface FeedbackRow extends FeedbackAnswers { id: number; created_at: string; lang: string | null; device: string | null }
+
+export async function sendFeedback(answers: FeedbackAnswers, lang: "en" | "ar", device: string): Promise<void> {
+    const { data } = await sb().auth.getSession();
+    const { error } = await sb().from("feedback").insert({ ...answers, lang, device, user_id: data.session?.user.id ?? null });
+    if (error) throw new AuthError("generic");
+}
+
+/** null when the signed-in user is not an admin. */
+export async function loadFeedback(): Promise<FeedbackRow[] | null> {
+    const { data: admin } = await sb().from("admins").select("user_id").maybeSingle();
+    if (!admin) return null;
+    const { data, error } = await sb().from("feedback").select("*").order("created_at", { ascending: false }).limit(1000);
+    if (error) throw new AuthError("generic");
+    return data as FeedbackRow[];
+}

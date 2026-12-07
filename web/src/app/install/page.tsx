@@ -60,6 +60,7 @@ export default function InstallPage() {
                     <Link href="/signup" className={buttonClass("primary", "w-full")}>{t("auth.create")}</Link>
                 </section>
                 <button type="button" onClick={shareLink} className={buttonClass("outline", "w-full")}><Share2 className="w-4 h-4" />{t("install.share")}</button>
+                <Link href="/feedback" className={buttonClass("ghost", "w-full")}>{t("fb.cta")}</Link>
                 <p className="text-center"><Link href="/" className="text-sm font-semibold underline text-[#636E72]">{t("install.web")}</Link></p>
             </main>
             <SiteFooter />
