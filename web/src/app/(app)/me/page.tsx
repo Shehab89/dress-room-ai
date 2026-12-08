@@ -21,6 +21,7 @@ export default function MePage() {
     // Men's names for the same shapes: "triangle" and "oval".
     const shapeSuffix = profile.wear === "men" ? ".men" : "";
     const fileRef = useRef<HTMLInputElement>(null);
+    const faceRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
 
     const thisYear = new Date().getFullYear();
@@ -236,6 +237,20 @@ export default function MePage() {
                     {profile.photo && <img src={profile.photo} alt={t("preview.photoAlt")} className="w-20 h-24 object-cover rounded-xl" />}
                     <Button variant="outline" onClick={() => fileRef.current?.click()}><ImagePlus className="w-4 h-4" />{profile.photo ? t("preview.changePhoto") : t("preview.addPhoto")}</Button>
                     {profile.photo && <Button variant="ghost" onClick={() => updateProfile({ photo: undefined })}>{t("me.removePhoto")}</Button>}
+                </div>
+                <div className="pt-3 border-t border-[#1A2E4C]/10 space-y-2">
+                    <p className="font-semibold">{t("me.facePhoto")}</p>
+                    <p className="text-sm text-[#636E72]">{t("me.facePhotoHint")}</p>
+                    <input ref={faceRef} type="file" accept="image/*" capture="user" className="sr-only" onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) updateProfile({ facePhoto: await fileToDataUrl(f, 1024, 0.9) });
+                    }} />
+                    <div className="flex items-center gap-4">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {profile.facePhoto && <img src={profile.facePhoto} alt={t("me.facePhoto")} className="w-20 h-20 object-cover rounded-full" />}
+                        <Button variant="outline" onClick={() => faceRef.current?.click()}><ImagePlus className="w-4 h-4" />{profile.facePhoto ? t("preview.changePhoto") : t("me.addFace")}</Button>
+                        {profile.facePhoto && <Button variant="ghost" onClick={() => updateProfile({ facePhoto: undefined })}>{t("me.removePhoto")}</Button>}
+                    </div>
                 </div>
             </Card>
 

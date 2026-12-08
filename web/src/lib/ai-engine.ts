@@ -61,11 +61,12 @@ export async function generateTryOn(
     photo: Blob | null,
     garmentPrompt: string,
     signal?: AbortSignal,
-    extra: { garments?: Blob[]; person?: string; gender?: string; variant?: number } = {},
+    extra: { garments?: Blob[]; person?: string; gender?: string; variant?: number; face?: Blob } = {},
 ): Promise<Blob> {
     const form = new FormData();
     // No photo: the engine shows the outfit on a faceless mannequin with the person's build.
     if (photo) form.append("file", photo, "photo.jpg");
+    if (photo && extra.face) form.append("face", extra.face, "face.jpg");
     form.append("garment_prompt", garmentPrompt);
     extra.garments?.forEach((g, i) => form.append("garments", g, `garment-${i}.jpg`));
     if (extra.person) form.append("person", extra.person);

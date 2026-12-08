@@ -15,6 +15,7 @@ MAX_PROMPT_LENGTH = 800
 MAX_PERSON_LENGTH = 600
 MAX_GARMENTS = 6
 GARMENT_SIDE = 768
+FACE_SIDE = 1024
 
 
 def _shrink(image, side: int):
@@ -31,6 +32,7 @@ def process_virtual_tryon(
     person: str = Form(""),
     gender: str = Form(""),
     variant: int = Form(0),
+    face: UploadFile | None = File(None),
     authorization: str | None = Header(None),
 ):
     """Full-length photo of the user, standing, wearing the outfit.
@@ -59,11 +61,13 @@ def process_virtual_tryon(
         raise HTTPException(status_code=400, detail=f"Too many garment photos (max {MAX_GARMENTS}).")
     # Garment photos only need to show the piece; smaller is faster to send and to read.
     garment_bytes = [to_jpeg(_shrink(load_image(read_upload(g)), GARMENT_SIDE), quality=85) for g in garments]
+    # Optional close-up of their face (a selfie): much more detail than the full-length photo.
+    face_bytes = to_jpeg(_shrink(load_image(read_upload(face)), FACE_SIDE), quality=92) if face is not None and file is not None else None
     person = person.strip()[:MAX_PERSON_LENGTH]
     gender = gender if gender in ("women", "men") else ""
 
     try:
-        content, media_type = generate_virtual_tryon(image_bytes, prompt, garment_bytes, person, gender, variant)
+        content, media_type = generate_virtual_tryon(image_bytes, prompt, garment_bytes, person, gender, variant, face_bytes)
     except HTTPException:
         raise
     except Exception:

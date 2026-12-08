@@ -122,6 +122,8 @@ export interface Profile {
     /** Wears regional traditional dress (thobe, abaya, shemagh…), so it's suggested too. */
     traditional?: boolean;
     photo?: string; // optional full-body photo for AI previews
+    /** Optional close-up of their face (selfie): keeps the face true in AI previews. Stays on the phone. */
+    facePhoto?: string;
     /** Optional, for the AI preview: age is worked out from it. */
     birthYear?: number;
     /** Optional, in cm, for the AI preview. */

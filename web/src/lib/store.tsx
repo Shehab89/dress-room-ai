@@ -194,7 +194,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                     const keepLocal = localIsGuest || localIsTheirs ? items.filter((i) => !remoteItems.some((r) => r.id === i.id)) : [];
                     const nextItems = [...keepLocal, ...remoteItems];
                     // Their own photo stays on the phone it was taken on.
-                    const nextProfile = { ...DEFAULT_PROFILE, ...(remote.profile as Partial<Profile>), photo: localIsTheirs ? profile.photo : undefined };
+                    const nextProfile = { ...DEFAULT_PROFILE, ...(remote.profile as Partial<Profile>), photo: localIsTheirs ? profile.photo : undefined, facePhoto: localIsTheirs ? profile.facePhoto : undefined };
                     setProfile(nextProfile); write(KEYS.profile, nextProfile);
                     setItems(nextItems); write(KEYS.items, nextItems);
                     const nextEvents = remote.events as PlanEvent[];
@@ -210,14 +210,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             } catch { if (!cancelled) setSyncFailed(true); /* offline: keep working on the phone, try again next time */ }
         })();
         return () => { cancelled = true; };
-    }, [ready, account, syncedFor, items, profile.photo]);
+    }, [ready, account, syncedFor, items, profile.photo, profile.facePhoto]);
 
     // Save changes to the account a moment after they happen.
     useEffect(() => {
         if (!account || syncedFor !== account.id) return;
         const id = setTimeout(() => {
-            const { photo: _photo, ...shared } = profile;
-            void _photo;
+            const { photo: _photo, facePhoto: _face, ...shared } = profile;
+            void _photo; void _face;
             saveCloset(account.id, { profile: shared, items, events }).catch(() => { /* retried on the next change */ });
         }, 1500);
         return () => clearTimeout(id);

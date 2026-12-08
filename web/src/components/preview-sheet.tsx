@@ -124,7 +124,7 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
             const prompt = ordered.map((i) => (i.category === "shoes" ? `shoes: ${describe(i)}` : describe(i))).join("; ") + (profile.modest ? "; long sleeves and full-length coverage" : "");
             const person = personSummary(profile, wardrobe);
             const gender = profile.wear === "all" ? "" : profile.wear;
-            const key = await lookKey([noFace ? "mannequin" : profile.photo!, prompt, person, gender, ...withPhoto.map((i) => i.photo!)]);
+            const key = await lookKey([noFace ? "mannequin" : profile.photo! + (profile.facePhoto ?? ""), prompt, person, gender, ...withPhoto.map((i) => i.photo!)]);
             let blob = fresh ? null : await cachedLook(key);
             if (blob) setFromCache(true);
             else {
@@ -133,7 +133,7 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
                 // shot, and "Try again" picks a new one.
                 const variant = fresh || !key ? (lastVariant.current + 1 + Math.floor(Math.random() * 5)) % 48 : parseInt(key.slice(-6), 16) % 48;
                 lastVariant.current = variant;
-                blob = await generateTryOn(noFace ? null : await dataUrlToBlob(profile.photo!), prompt, ctrl.signal, { garments, person, gender, variant });
+                blob = await generateTryOn(noFace ? null : await dataUrlToBlob(profile.photo!), prompt, ctrl.signal, { garments, person, gender, variant, face: !noFace && profile.facePhoto ? await dataUrlToBlob(profile.facePhoto) : undefined });
                 await keepLook(key, blob);
             }
             if (ctrl.signal.aborted) return;
@@ -202,6 +202,7 @@ export function PreviewSheet({ open, onClose, items: base, extras: initialExtras
                         <StoreProducts extras={extras} setExtras={(x) => { setExtras(x); setResult(null); }} disabled={loading} />
                         {fromCache && result && <p className="text-xs text-[#636E72]">{t("preview.cached")}</p>}
                         {error && <p role="alert" className="flex gap-2 text-sm text-red-600"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
+                        {!noFace && !profile.facePhoto && !loading && <p className="text-xs text-[#636E72] text-center">{t("preview.addSelfie")} <Link href="/me" className="underline font-semibold">{t("nav.me")}</Link></p>}
                         {needAccount && <div className="grid grid-cols-2 gap-3"><Link href="/signup" className={buttonClass("primary")}>{t("auth.create")}</Link><Link href="/signin" className={buttonClass("outline")}>{t("auth.signIn")}</Link></div>}
                         {credits !== null && credits >= 0 && <p className={`text-xs text-center ${credits === 0 ? "text-red-600 font-semibold" : "text-[#636E72]"}`}>{t("preview.creditsLeft", { n: credits })}</p>}
                         {credits === 0 && !result && <Link href="/feedback" className={buttonClass("accent", "w-full")}><Star className="w-4 h-4" />{t("fb.cta")}</Link>}

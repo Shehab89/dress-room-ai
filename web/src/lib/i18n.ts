@@ -22,7 +22,7 @@ const en = {
     "options.askVote": "Ask friends to vote", "options.voteQuestion": "Which outfit should I wear?", "options.voteReply": "Reply with the number 👇",
     "waitlist.title": "Be first when we launch in your country", "waitlist.body": "Launching first in Saudi Arabia, the UAE and the Netherlands. Leave your email and we'll tell you when it's ready, with an early-bird gift.",
     "waitlist.placeholder": "your@email.com", "waitlist.cta.waitlist": "Join", "waitlist.cta.premium": "Notify me", "waitlist.done.waitlist": "You're on the list. We'll be in touch.", "waitlist.done.premium": "Done. We'll tell you when Premium opens.", "waitlist.premiumLink": "See what Premium will add",
-    "preview.signInNeeded": "While we're testing, AI pictures need a free account, so each tester gets their own pictures.", "preview.noCredits": "You've used all your AI pictures for the test. Thank you for trying! Tell us what you thought in the survey.", "preview.creditsLeft": "AI pictures left in your test: {n}",
+    "preview.signInNeeded": "While we're testing, AI pictures need a free account, so each tester gets their own pictures.", "preview.noCredits": "You've used all your AI pictures for the test. Thank you for trying! Tell us what you thought in the survey.", "preview.creditsLeft": "AI pictures left in your test: {n}", "preview.addSelfie": "For a face that looks exactly like you, add a selfie in",
     "fb.title": "How is Dress Room?", "fb.lead": "Two minutes. Your answers decide what we fix and build next. Skip anything you haven't tried.", "fb.unavailable": "The survey isn't available right now.",
     "fb.q.overall": "Overall, how do you rate Dress Room?", "fb.q.tryon_quality": "\"See it on me\": how good was the picture?", "fb.h.tryon_quality": "Did the clothes look real and fit your body?",
     "fb.q.tryon_speed": "\"See it on me\": how fast was it?", "fb.h.tryon_speed": "5 = fast enough, 1 = far too slow", "fb.q.face_match": "Did the picture keep your face and look like you?", "fb.h.face_match": "5 = clearly me, 1 = a different person",
@@ -230,7 +230,7 @@ const en = {
 
     "me.title": "Me", "me.language": "Language", "me.style": "Style", "me.sizes": "Your sizes by brand",
     "me.noSizes": "Add brand and size to your clothes and they'll appear here.",
-    "me.photo": "Photo for AI previews", "me.removePhoto": "Remove",
+    "me.photo": "Photo for AI previews", "me.facePhoto": "Close-up of your face (recommended)", "me.facePhotoHint": "A clear selfie, facing the camera in good light, without sunglasses. The AI uses it to keep your face exactly yours. Stays on this phone.", "me.addFace": "Add a selfie", "me.removePhoto": "Remove",
     "me.data": "Your data", "me.dataBody": "Without an account, everything stays on this device. Signed in, your wardrobe and plans are also saved to your account (your own photo stays on this device). Read more in our",
     "me.deleteAll": "Delete all my data", "me.confirmDelete": "Tap again to delete everything",
 
@@ -286,7 +286,7 @@ const ar: Record<TKey, string> = {
     "options.askVote": "خلّ أصحابك يصوّتون", "options.voteQuestion": "أي إطلالة ألبس؟", "options.voteReply": "ردّوا برقم الإطلالة 👇",
     "waitlist.title": "كن أول من يجربه لما ينطلق في بلدك", "waitlist.body": "الإطلاق أولاً في السعودية والإمارات وهولندا. اترك إيميلك ونخبرك أول ما يجهز، ومعه هدية للمسجلين الأوائل.",
     "waitlist.placeholder": "your@email.com", "waitlist.cta.waitlist": "سجّلني", "waitlist.cta.premium": "نبّهني", "waitlist.done.waitlist": "تم تسجيلك. بنتواصل معك.", "waitlist.done.premium": "تم. بنخبرك أول ما يفتح Premium.", "waitlist.premiumLink": "شوف وش بيضيف Premium",
-    "preview.signInNeeded": "خلال فترة التجربة، صور الذكاء الاصطناعي تحتاج حساب مجاني، عشان كل مختبر يكون له صوره.", "preview.noCredits": "استخدمت كل صور الذكاء الاصطناعي المخصصة لك في التجربة. شكراً إنك جربت! قول لنا رأيك في الاستبيان.", "preview.creditsLeft": "صور الذكاء الاصطناعي المتبقية لك: {n}",
+    "preview.signInNeeded": "خلال فترة التجربة، صور الذكاء الاصطناعي تحتاج حساب مجاني، عشان كل مختبر يكون له صوره.", "preview.noCredits": "استخدمت كل صور الذكاء الاصطناعي المخصصة لك في التجربة. شكراً إنك جربت! قول لنا رأيك في الاستبيان.", "preview.creditsLeft": "صور الذكاء الاصطناعي المتبقية لك: {n}", "preview.addSelfie": "عشان يطلع وجهك نفسه بالضبط، أضف سيلفي من",
     "fb.title": "وش رأيك في Dress Room؟", "fb.lead": "دقيقتين بس. إجاباتك تحدد وش نصلّح ونضيف بعدين. تجاوز أي شي ما جربته.", "fb.unavailable": "الاستبيان غير متاح حالياً.",
     "fb.q.overall": "بشكل عام، كم تقيّم Dress Room؟", "fb.q.tryon_quality": "\"شوفها عليّ\": كم كانت الصورة حلوة؟", "fb.h.tryon_quality": "هل الملابس طلعت حقيقية ومناسبة لجسمك؟",
     "fb.q.tryon_speed": "\"شوفها عليّ\": كم كانت سريعة؟", "fb.h.tryon_speed": "5 = سريعة كفاية، 1 = بطيئة جداً", "fb.q.face_match": "هل الصورة حافظت على وجهك وطلعت شبهك؟", "fb.h.face_match": "5 = أنا بالضبط، 1 = شخص ثاني",
@@ -494,7 +494,7 @@ const ar: Record<TKey, string> = {
 
     "me.title": "حسابي", "me.language": "اللغة", "me.style": "الأسلوب", "me.sizes": "مقاساتك حسب الماركة",
     "me.noSizes": "أضف الماركة والمقاس لملابسك وستظهر هنا.",
-    "me.photo": "صورة للمعاينة بالذكاء الاصطناعي", "me.removePhoto": "حذف",
+    "me.photo": "صورة للمعاينة بالذكاء الاصطناعي", "me.facePhoto": "صورة قريبة لوجهك (ننصح فيها)", "me.facePhotoHint": "سيلفي واضحة، وجهك مقابل الكاميرا وفي إضاءة حلوة، بدون نظارة شمسية. الذكاء الاصطناعي يستخدمها عشان يطلع وجهك نفسه بالضبط. تبقى على جوالك.", "me.addFace": "أضف سيلفي", "me.removePhoto": "حذف",
     "me.data": "بياناتك", "me.dataBody": "بدون حساب، كل شيء يبقى على هذا الجهاز. مع الحساب، خزانتك ومواعيدك تنحفظ في حسابك كمان (وصورتك الشخصية تبقى على هذا الجهاز). اقرأ المزيد في",
     "me.deleteAll": "احذف كل بياناتي", "me.confirmDelete": "اضغط مرة أخرى لحذف كل شيء",
 

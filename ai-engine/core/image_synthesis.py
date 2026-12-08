@@ -1,12 +1,14 @@
 import base64
+import io
 import logging
 import os
 
 import requests
 from dotenv import load_dotenv
 from fastapi import HTTPException
+from PIL import Image
 
-from core.face_crop import crop_face
+from core.face_crop import crop_face, find_face, paste_face
 
 # ==========================================
 # Nano Banana 2 (Gemini image model) integration
@@ -34,23 +36,23 @@ POSES = {
         "in an elegant feminine fashion-model pose: weight on one leg, hips slightly angled, one hand relaxed at the hip, "
         "shoulders back, graceful and confident, facing the camera",
         "mid-stride, walking towards the camera with a natural swing, skirt or coat moving slightly, a soft smile",
-        "turned three-quarters to the camera, looking over her shoulder towards the lens, one foot pointed forward",
+        "body turned slightly to the side, head and face turned fully to the camera, one foot pointed forward",
         "leaning lightly with one shoulder against a wall, ankles crossed, relaxed and chic",
         "standing tall with one hand touching her hair or collar, the other relaxed, chin slightly raised, editorial look",
-        "standing with hands loosely clasped in front, gentle smile, looking slightly away from the camera, candid",
+        "standing with hands loosely clasped in front, gentle smile, looking straight at the camera",
     ],
     "men": [
         "in a confident masculine fashion-model stance: feet shoulder-width apart, shoulders squared, one hand in a pocket, facing the camera",
         "mid-stride, walking towards the camera with a relaxed, confident gait",
-        "turned three-quarters to the camera, adjusting a cuff or watch, looking at the lens",
+        "body turned slightly to the side, adjusting a cuff or watch, face turned fully to the camera",
         "leaning back against a wall with one foot crossed over the other, arms relaxed, easy-going",
-        "standing with both hands in pockets, weight on one leg, looking slightly off-camera, candid street-style",
+        "standing with both hands in pockets, weight on one leg, looking straight at the camera, street-style",
         "standing straight with arms crossed loosely, a calm half smile, strong but approachable",
     ],
     "": [
         "in a relaxed, confident fashion-model pose, facing the camera",
         "mid-stride, walking towards the camera",
-        "turned three-quarters to the camera, looking at the lens",
+        "body turned slightly to the side, face turned fully to the camera",
         "leaning lightly against a wall, relaxed",
     ],
 }
@@ -316,8 +318,12 @@ def generate_virtual_tryon(
     person: str = "",
     gender: str = "",
     variant: int = 0,
+    face_image: bytes | None = None,
 ) -> tuple[bytes, str]:
     """Full-length photo of the user wearing the outfit (all inputs JPEG bytes).
+
+    `face_image` is an optional close-up (selfie) of the user's face; without it
+    the face is cut from their full-length photo.
 
     Without a photo of the user (`user_image_bytes` is None), the outfit is shown
     on a faceless mannequin with their body shape.
@@ -327,7 +333,7 @@ def generate_virtual_tryon(
     pieces = _split_outfit(garment_prompt)
     mannequin = user_image_bytes is None
     first = 1 if mannequin else 2
-    face = None if mannequin else crop_face(user_image_bytes)
+    face = None if mannequin else (face_image or crop_face(user_image_bytes))
     if face is not None:
         first = 3
     parts = [{"text": build_tryon_instruction(
@@ -346,7 +352,58 @@ def generate_virtual_tryon(
         next(("photo" if i < len(garment_images) else "text only" for i, p in enumerate(pieces) if _is_shoes(p)), "none"),
     )
     # Lower temperature: copy the garments faithfully rather than invent.
-    return _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.4)
+    content, media_type = _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.4)
+    if face is not None and os.getenv("FACE_FIX", "1") != "0":
+        content, media_type = fix_face(content, media_type, face)
+    return content, media_type
+
+
+FACE_FIX_SIZE = 1024
+
+FACE_FIX_INSTRUCTION = (
+    "Image 1 is a close crop around the head of a person in a fashion photo. Image 2 is a reference photo "
+    "of that person's real face.\n"
+    "Redraw only the face in image 1 so it is unmistakably the person in image 2: the same face shape, eyes, "
+    "eyebrows, nose, lips, jaw, beard or moustache, skin tone, marks, glasses and age. Use image 2 for every "
+    "facial feature; do not average it with the face in image 1.\n"
+    "Keep everything else in image 1 exactly as it is: the head's angle, size and position, the hair or head "
+    "covering, the neck and clothes, the lighting direction and colour, the background and the framing. "
+    "Do not beautify, smooth, slim or de-age the face. Photorealistic, sharp, natural skin texture, no text."
+)
+
+
+def fix_face(content: bytes, media_type: str, reference_face: bytes) -> tuple[bytes, str]:
+    """Second pass: redraw the face at high resolution from the reference, then blend it back.
+
+    In a full-length shot the face is small, so the image model redraws it from few
+    pixels and the person stops looking like themselves. Here the face area is cut
+    out, enlarged and fixed against the reference face, and only its middle is
+    pasted back. Any problem returns the first picture unchanged.
+    """
+    try:
+        picture = Image.open(io.BytesIO(content)).convert("RGB")
+        box = find_face(picture)
+        if box is None:
+            logger.info("Face fix skipped: no face found in the result")
+            return content, media_type
+        crop = picture.crop(box).resize((FACE_FIX_SIZE, FACE_FIX_SIZE), Image.LANCZOS)
+        buffer = io.BytesIO()
+        crop.save(buffer, format="JPEG", quality=92)
+        parts = [
+            {"text": FACE_FIX_INSTRUCTION},
+            {"text": "Image 1: the crop to fix."}, image_part(buffer.getvalue()),
+            {"text": "Image 2: the person's real face."}, image_part(reference_face),
+        ]
+        fixed_bytes, _ = _call_image_model(parts, "try-on engine", aspect_ratio="1:1", temperature=0.2)
+        fixed = Image.open(io.BytesIO(fixed_bytes))
+        out = paste_face(picture, fixed, box)
+        result = io.BytesIO()
+        out.save(result, format="JPEG", quality=92)
+        logger.info("Face fix applied (face box %dpx)", box[2] - box[0])
+        return result.getvalue(), "image/jpeg"
+    except Exception:
+        logger.exception("Face fix failed; keeping the first picture")
+        return content, media_type
 
 
 def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:

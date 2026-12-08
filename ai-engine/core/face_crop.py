@@ -62,3 +62,37 @@ def crop_face(photo_jpeg: bytes) -> bytes | None:
     except Exception:  # the face crop is a bonus; never fail the try-on over it
         logger.exception("Face crop failed")
         return None
+
+
+def find_face(image: Image.Image) -> tuple[int, int, int, int] | None:
+    """Padded square box (left, top, right, bottom) around the largest face, or None."""
+    try:
+        with _lock:
+            result = _get_detector().process(np.array(image.convert("RGB")))
+        if not result.detections:
+            return None
+        best = max(result.detections, key=lambda d: d.location_data.relative_bounding_box.width)
+        return face_box(image.width, image.height, best.location_data.relative_bounding_box)
+    except Exception:
+        logger.exception("Face detection failed")
+        return None
+
+
+def paste_face(base: Image.Image, patch: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
+    """Blend `patch` (the redrawn face crop) back into `base` at `box`, with soft edges.
+
+    Only the middle of the crop is taken (an ellipse fading out towards the edges),
+    so the hair, clothes and background around it stay exactly as they were.
+    """
+    from PIL import ImageDraw, ImageFilter
+
+    left, top, right, bottom = box
+    w, h = right - left, bottom - top
+    patch = patch.convert("RGB").resize((w, h), Image.LANCZOS)
+    mask = Image.new("L", (w, h), 0)
+    inset_x, inset_y = int(w * 0.2), int(h * 0.14)
+    ImageDraw.Draw(mask).ellipse((inset_x, inset_y, w - inset_x, h - inset_y), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=max(2, w // 14)))
+    out = base.convert("RGB").copy()
+    out.paste(patch, (left, top), mask)
+    return out
