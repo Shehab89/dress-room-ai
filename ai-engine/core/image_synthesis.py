@@ -29,7 +29,7 @@ MAX_ATTEMPTS = 2
 RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
-# Lookbook shots: each try-on picks one pose and one setting, so the pictures vary
+# Lookbook shots: each try-on picks one setting (and, for the mannequin, one pose), so the pictures vary
 # like a real fashion shoot instead of the same studio photo every time.
 POSES = {
     "women": [
@@ -160,31 +160,30 @@ def build_tryon_instruction(
             "head to shoes, never cropped. Polished, professional quality, sharp focus, photorealistic, "
             "no text or watermark. Portrait 3:4 framing."
         )
-    who = f" About the person: {person}." if person else ""
+    who = f" About the person: {person}. If this description and image 1 ever disagree, image 1 wins." if person else ""
     return (
-        "Virtual try-on. Image 1 is the person to dress." + who + "\n"
+        "Virtual try-on as a photo edit. Image 1 is the person to dress." + who + "\n"
+        "Edit image 1: change only their clothes and shoes, and replace the background. Everything that is the "
+        "person stays exactly as in image 1.\n"
         f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
         + copy_rules +
         "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
         "the shoes, socks or clothes the person wears in image 1.\n"
-        "- Identity comes first: the result must be unmistakably the same person as in image 1"
-        + (" and the face close-up in image 2" if has_face else "") + ". Copy their face exactly: face shape, "
-        "eyes, eyebrows, nose, lips, jaw, beard or moustache, skin tone, marks, glasses, hair or head covering "
-        "and age. Do not beautify, slim, smooth, de-age or restyle the face or hair, and do not change the expression "
-        "into someone else's.\n"
-        "- Body: keep their real body exactly. Same weight, belly, hips, arm and leg thickness, shoulder width "
-        "and height as in image 1 and the description. If they are heavy-set, short, tall, broad or slim, show "
-        "that honestly. Never slim them down, lengthen their legs, add muscle or change their proportions. "
-        "The clothes adapt to the body, not the body to the clothes.\n"
-        "- Match their real build: shoulder width, chest, waist, height and leg length as given above and "
-        "as seen in image 1. Each garment fits the way it would at their size and in its stated fit "
-        "(slim, regular or loose), with realistic drape, sleeve and hem length.\n"
-        f"Photo: a fashion lookbook shot of this same person {pose}. Setting: {setting}. "
-        "Whole body visible from the top of the head to the shoes, never sitting, never cropped. "
-        "Polished, professional quality: flattering light and garments steamed and crease-free, with no "
-        "retouching of the face, which stays exactly theirs. The setting stays softly in the "
-        "background and never covers the outfit. Sharp focus on the person, photorealistic, no text or "
-        "watermark. Portrait 3:4 framing."
+        "- Pose and body: keep the exact pose, stance, arm and leg positions, head angle, camera angle, distance "
+        "and body proportions of image 1. Do not re-pose them, turn them, make them walk or lean, or move the "
+        "camera. Same weight, belly, hips, chest, arm and leg thickness, shoulder width, height and leg length. "
+        "If they are heavy-set, short, tall, broad or slim, it stays that way. Never slim them down, lengthen "
+        "their legs, add muscle or change their proportions. The clothes adapt to the body, not the body to the "
+        "clothes: each garment fits the way it would at their size and in its stated fit (slim, regular or "
+        "loose), with realistic drape, sleeve and hem length.\n"
+        "- Identity: the result must be unmistakably the same person as in image 1"
+        + (" and the face close-up in image 2" if has_face else "") + ". Keep their face pixel-faithful: face "
+        "shape, eyes, eyebrows, nose, lips, jaw, beard or moustache, skin tone, marks, glasses, hair or head "
+        "covering, age and expression. Do not beautify, slim, smooth, de-age or restyle the face or hair.\n"
+        f"Background: {setting}, with lighting on the person matched to it but no change to their features. "
+        "Whole body visible from the top of the head to both shoes; if image 1 cuts off the feet, extend the "
+        "frame downwards so the shoes show, without changing the body. Garments steamed and crease-free. "
+        "Photorealistic, sharp focus on the person, no text or watermark. Portrait 3:4 framing."
     )
 
 
@@ -352,7 +351,7 @@ def generate_virtual_tryon(
         next(("photo" if i < len(garment_images) else "text only" for i, p in enumerate(pieces) if _is_shoes(p)), "none"),
     )
     # Lower temperature: copy the garments faithfully rather than invent.
-    content, media_type = _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.4)
+    content, media_type = _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.25)
     if face is not None and os.getenv("FACE_FIX", "1") != "0":
         content, media_type = fix_face(content, media_type, face)
     return content, media_type

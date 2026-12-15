@@ -53,7 +53,7 @@ def test_tryon_full_body_with_garment_photos_and_person():
     body = post.call_args.kwargs["json"]
     parts = body["contents"][0]["parts"]
     text = parts[0]["text"]
-    assert "lookbook shot" in text and "head to the shoes" in text and "never sitting" in text
+    assert "photo edit" in text and "head to both shoes" in text and "keep the exact pose" in text
     assert "woman, about 30, 168 cm" in text
     assert "blue jeans (exactly as in image 2)" in text and "white T-shirt (exactly as in image 3)" in text
     assert "Never swap them for other shoes" in text and "nothing else" in text
@@ -61,7 +61,7 @@ def test_tryon_full_body_with_garment_photos_and_person():
     # Each garment image comes right after a label naming it.
     labels = [parts[i - 1]["text"] for i, p in enumerate(parts) if "inline_data" in p]
     assert labels == ["Image 1: the person.", "Image 2: the exact blue jeans to wear.", "Image 3: the exact white T-shirt to wear."]
-    assert body["generationConfig"]["temperature"] == 0.4
+    assert body["generationConfig"]["temperature"] == 0.25
     assert body["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4"}
 
 
@@ -170,13 +170,18 @@ def test_clean_photo_falls_back_to_main_model_when_cheap_one_is_gone():
     assert "gemini-3.1-flash-image:generateContent" in post.call_args.args[0]
 
 
-def test_tryon_pose_follows_gender():
-    women = build_tryon_instruction("black dress", "woman", 0, "women")
+def test_tryon_keeps_the_photo_pose_and_body():
+    # Re-posing the person makes the model redraw their body and face; keep image 1's pose.
     men = build_tryon_instruction("navy suit", "man", 0, "men")
-    assert "feminine fashion-model pose" in women and "masculine" not in women
-    assert "masculine fashion-model stance" in men and "feminine" not in men
+    assert "keep the exact pose" in men and "masculine" not in men
     assert "shoulder width" in men
     assert "Never slim them down" in men
+    assert "image 1 wins" in men
+
+
+def test_mannequin_pose_follows_gender():
+    women = build_tryon_instruction("black dress", "woman", 0, "women", mannequin=True)
+    assert "feminine fashion-model pose" in women
 
 
 def test_shoes_get_their_own_rule_with_photo():

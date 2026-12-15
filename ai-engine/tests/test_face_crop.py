@@ -21,7 +21,7 @@ def test_no_face_returns_none_for_blank_image():
 
 def test_face_closeup_shifts_garment_numbers_and_is_sent(monkeypatch):
     text = build_tryon_instruction("white shirt; shoes: black loafers", n_garments=1, has_face=True)
-    assert "close-up in image 2" in text and "exactly as in image 3" in text and "retouch" in text
+    assert "close-up in image 2" in text and "exactly as in image 3" in text and "Do not beautify" in text
     sent = {}
     monkeypatch.setattr(image_synthesis, "crop_face", lambda b: b"face")
     monkeypatch.setattr(image_synthesis, "_call_image_model", lambda parts, *a, **k: sent.setdefault("parts", parts) and (b"x", "image/png"))

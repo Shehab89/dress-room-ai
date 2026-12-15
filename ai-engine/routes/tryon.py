@@ -15,6 +15,8 @@ MAX_PROMPT_LENGTH = 800
 MAX_PERSON_LENGTH = 600
 MAX_GARMENTS = 6
 GARMENT_SIDE = 768
+# Shoes are small in the result and the model invents them from a small photo: send them sharper.
+SHOES_SIDE = 1024
 FACE_SIDE = 1024
 
 
@@ -60,7 +62,14 @@ def process_virtual_tryon(
     if len(garments) > MAX_GARMENTS:
         raise HTTPException(status_code=400, detail=f"Too many garment photos (max {MAX_GARMENTS}).")
     # Garment photos only need to show the piece; smaller is faster to send and to read.
-    garment_bytes = [to_jpeg(_shrink(load_image(read_upload(g)), GARMENT_SIDE), quality=85) for g in garments]
+    pieces = [p.strip().lower() for p in prompt.split(";") if p.strip()]
+    garment_bytes = [
+        to_jpeg(
+            _shrink(load_image(read_upload(g)), SHOES_SIDE if i < len(pieces) and pieces[i].startswith("shoes:") else GARMENT_SIDE),
+            quality=90 if i < len(pieces) and pieces[i].startswith("shoes:") else 85,
+        )
+        for i, g in enumerate(garments)
+    ]
     # Optional close-up of their face (a selfie): much more detail than the full-length photo.
     face_bytes = to_jpeg(_shrink(load_image(read_upload(face)), FACE_SIDE), quality=92) if face is not None and file is not None else None
     person = person.strip()[:MAX_PERSON_LENGTH]
