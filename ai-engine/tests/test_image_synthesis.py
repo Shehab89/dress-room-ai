@@ -53,7 +53,7 @@ def test_tryon_full_body_with_garment_photos_and_person():
     body = post.call_args.kwargs["json"]
     parts = body["contents"][0]["parts"]
     text = parts[0]["text"]
-    assert "photo edit" in text and "head to both shoes" in text and "keep the exact pose" in text
+    assert "head to both shoes" in text and "never sitting" in text and "exactly as in image 1" in text
     assert "woman, about 30, 168 cm" in text
     assert "blue jeans (exactly as in image 2)" in text and "white T-shirt (exactly as in image 3)" in text
     assert "Never swap them for other shoes" in text and "nothing else" in text
@@ -170,13 +170,19 @@ def test_clean_photo_falls_back_to_main_model_when_cheap_one_is_gone():
     assert "gemini-3.1-flash-image:generateContent" in post.call_args.args[0]
 
 
-def test_tryon_keeps_the_photo_pose_and_body():
-    # Re-posing the person makes the model redraw their body and face; keep image 1's pose.
+def test_tryon_pose_follows_gender_and_keeps_the_body():
+    women = build_tryon_instruction("black dress", "woman", 0, "women")
     men = build_tryon_instruction("navy suit", "man", 0, "men")
-    assert "keep the exact pose" in men and "masculine" not in men
-    assert "shoulder width" in men
-    assert "Never slim them down" in men
-    assert "image 1 wins" in men
+    assert "feminine fashion-model pose" in women and "masculine" not in women
+    assert "masculine fashion-model stance" in men and "feminine" not in men
+    assert "shoulder width" in men and "Never slim them down" in men
+    assert "image 1 wins" in men and "both feet stay" in men
+
+
+def test_poses_keep_feet_visible():
+    from core.image_synthesis import POSES
+    banned = ("mid-stride", "ankles crossed", "crossed over", "leaning")
+    assert not any(b in p for poses in POSES.values() for p in poses for b in banned)
 
 
 def test_mannequin_pose_follows_gender():

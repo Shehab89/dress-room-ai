@@ -29,31 +29,28 @@ MAX_ATTEMPTS = 2
 RETRYABLE_STATUS = {500, 502, 503, 504}
 
 
-# Lookbook shots: each try-on picks one setting (and, for the mannequin, one pose), so the pictures vary
+# Lookbook shots: each try-on picks one pose and one setting, so the pictures vary
 # like a real fashion shoot instead of the same studio photo every time.
+# Poses stay simple and camera-facing with both feet visible: dramatic poses (walking,
+# leaning, crossed ankles, turned away) made the model redraw the body and invent shoes.
 POSES = {
     "women": [
         "in an elegant feminine fashion-model pose: weight on one leg, hips slightly angled, one hand relaxed at the hip, "
         "shoulders back, graceful and confident, facing the camera",
-        "mid-stride, walking towards the camera with a natural swing, skirt or coat moving slightly, a soft smile",
-        "body turned slightly to the side, head and face turned fully to the camera, one foot pointed forward",
-        "leaning lightly with one shoulder against a wall, ankles crossed, relaxed and chic",
+        "standing with one foot slightly forward, body turned a little to the side, head and face turned fully to the camera",
         "standing tall with one hand touching her hair or collar, the other relaxed, chin slightly raised, editorial look",
         "standing with hands loosely clasped in front, gentle smile, looking straight at the camera",
     ],
     "men": [
         "in a confident masculine fashion-model stance: feet shoulder-width apart, shoulders squared, one hand in a pocket, facing the camera",
-        "mid-stride, walking towards the camera with a relaxed, confident gait",
-        "body turned slightly to the side, adjusting a cuff or watch, face turned fully to the camera",
-        "leaning back against a wall with one foot crossed over the other, arms relaxed, easy-going",
+        "standing with body turned slightly to the side, adjusting a cuff or watch, face turned fully to the camera",
         "standing with both hands in pockets, weight on one leg, looking straight at the camera, street-style",
         "standing straight with arms crossed loosely, a calm half smile, strong but approachable",
     ],
     "": [
         "in a relaxed, confident fashion-model pose, facing the camera",
-        "mid-stride, walking towards the camera",
-        "body turned slightly to the side, face turned fully to the camera",
-        "leaning lightly against a wall, relaxed",
+        "standing with body turned slightly to the side, face turned fully to the camera",
+        "standing straight with arms relaxed, looking at the camera",
     ],
 }
 
@@ -162,27 +159,26 @@ def build_tryon_instruction(
         )
     who = f" About the person: {person}. If this description and image 1 ever disagree, image 1 wins." if person else ""
     return (
-        "Virtual try-on as a photo edit. Image 1 is the person to dress." + who + "\n"
-        "Edit image 1: change only their clothes and shoes, and replace the background. Everything that is the "
-        "person stays exactly as in image 1.\n"
+        "Virtual try-on fashion photo. Image 1 is the person to dress." + who + "\n"
+        "Photograph this exact person again in a new pose, new clothes and a new setting. Their face, hair and "
+        "body stay exactly as in image 1.\n"
         f"Dress them in exactly these {len(pieces)} pieces, and nothing else:\n{listed}\n"
         + copy_rules +
         "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
         "the shoes, socks or clothes the person wears in image 1.\n"
-        "- Pose and body: keep the exact pose, stance, arm and leg positions, head angle, camera angle, distance "
-        "and body proportions of image 1. Do not re-pose them, turn them, make them walk or lean, or move the "
-        "camera. Same weight, belly, hips, chest, arm and leg thickness, shoulder width, height and leg length. "
-        "If they are heavy-set, short, tall, broad or slim, it stays that way. Never slim them down, lengthen "
-        "their legs, add muscle or change their proportions. The clothes adapt to the body, not the body to the "
-        "clothes: each garment fits the way it would at their size and in its stated fit (slim, regular or "
-        "loose), with realistic drape, sleeve and hem length.\n"
+        f"- Pose: the same person {pose}. Change only the pose of the arms, legs and head; both feet stay "
+        "fully visible on the ground.\n"
+        "- Body: keep their real body exactly as in image 1. Same weight, belly, hips, chest, arm and leg thickness, "
+        "shoulder width, height and leg length. If they are heavy-set, short, tall, broad or slim, it stays that "
+        "way. Never slim them down, lengthen their legs, add muscle or change their proportions. The clothes adapt "
+        "to the body, not the body to the clothes: each garment fits the way it would at their size and in its "
+        "stated fit (slim, regular or loose), with realistic drape, sleeve and hem length.\n"
         "- Identity: the result must be unmistakably the same person as in image 1"
         + (" and the face close-up in image 2" if has_face else "") + ". Keep their face pixel-faithful: face "
         "shape, eyes, eyebrows, nose, lips, jaw, beard or moustache, skin tone, marks, glasses, hair or head "
-        "covering, age and expression. Do not beautify, slim, smooth, de-age or restyle the face or hair.\n"
+        "covering and age. Do not beautify, slim, smooth, de-age or restyle the face or hair.\n"
         f"Background: {setting}, with lighting on the person matched to it but no change to their features. "
-        "Whole body visible from the top of the head to both shoes; if image 1 cuts off the feet, extend the "
-        "frame downwards so the shoes show, without changing the body. Garments steamed and crease-free. "
+        "Whole body visible from the top of the head to both shoes, never sitting, never cropped. Garments steamed and crease-free. "
         "Photorealistic, sharp focus on the person, no text or watermark. Portrait 3:4 framing."
     )
 
