@@ -78,7 +78,9 @@ def find_face(image: Image.Image) -> tuple[int, int, int, int] | None:
         return None
 
 
-def paste_face(base: Image.Image, patch: Image.Image, box: tuple[int, int, int, int]) -> Image.Image:
+def paste_face(
+    base: Image.Image, patch: Image.Image, box: tuple[int, int, int, int], inset: tuple[float, float] = (0.2, 0.14),
+) -> Image.Image:
     """Blend `patch` (the redrawn face crop) back into `base` at `box`, with soft edges.
 
     Only the middle of the crop is taken (an ellipse fading out towards the edges),
@@ -90,9 +92,45 @@ def paste_face(base: Image.Image, patch: Image.Image, box: tuple[int, int, int, 
     w, h = right - left, bottom - top
     patch = patch.convert("RGB").resize((w, h), Image.LANCZOS)
     mask = Image.new("L", (w, h), 0)
-    inset_x, inset_y = int(w * 0.2), int(h * 0.14)
+    inset_x, inset_y = int(w * inset[0]), int(h * inset[1])
     ImageDraw.Draw(mask).ellipse((inset_x, inset_y, w - inset_x, h - inset_y), fill=255)
     mask = mask.filter(ImageFilter.GaussianBlur(radius=max(2, w // 14)))
     out = base.convert("RGB").copy()
     out.paste(patch, (left, top), mask)
     return out
+
+
+# MediaPipe pose landmarks of the feet: ankles, heels and toes, both sides.
+FOOT_LANDMARKS = (27, 28, 29, 30, 31, 32)
+
+
+def feet_box(width: int, height: int, points: list[tuple[float, float]]) -> tuple[int, int, int, int] | None:
+    """Square box (left, top, right, bottom) around both feet, padded so the soft-edged
+    blend covers the whole shoes and a little trouser hem."""
+    if len(points) < 2:
+        return None
+    xs = [x * width for x, _ in points]
+    ys = [y * height for _, y in points]
+    span = max(max(xs) - min(xs), max(ys) - min(ys), height * 0.06)
+    side = min(int(span * 1.7), width, height)
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    left = int(min(max(0, cx - side / 2), width - side))
+    top = int(min(max(0, cy - side / 2), height - side))
+    return (left, top, left + side, top + side) if side > 24 else None
+
+
+def find_feet(image: Image.Image) -> tuple[int, int, int, int] | None:
+    """Box around both feet in a full-length picture, or None."""
+    try:
+        from core.mediapipe_utils import _get_pose, _pose_lock
+
+        with _pose_lock:
+            result = _get_pose().process(np.array(image.convert("RGB")))
+        if not result.pose_landmarks:
+            return None
+        lm = result.pose_landmarks.landmark
+        points = [(lm[i].x, lm[i].y) for i in FOOT_LANDMARKS if lm[i].visibility >= 0.3]
+        return feet_box(image.width, image.height, points)
+    except Exception:
+        logger.exception("Feet detection failed")
+        return None

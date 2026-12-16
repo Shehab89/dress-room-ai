@@ -65,3 +65,34 @@ def test_face_fix_can_be_turned_off(monkeypatch):
             patch.object(image_synthesis, "fix_face") as fix:
         image_synthesis.generate_virtual_tryon(jpeg(), "white shirt", face_image=jpeg((64, 64)))
     fix.assert_not_called()
+
+
+def test_feet_box_is_square_inside_the_picture():
+    from core.face_crop import feet_box
+    box = feet_box(600, 800, [(0.3, 0.9), (0.7, 0.92), (0.32, 0.95), (0.68, 0.96)])
+    left, top, right, bottom = box
+    assert right - left == bottom - top
+    assert left >= 0 and top >= 0 and right <= 600 and bottom <= 800
+    assert left <= 0.3 * 600 and right >= 0.7 * 600
+
+
+def test_fix_shoes_redraws_and_blends_back():
+    with patch.object(image_synthesis, "find_feet", return_value=(50, 250, 250, 400)), \
+            patch.object(image_synthesis, "_call_image_model", return_value=(jpeg((1024, 1024), "black"), "image/png")) as call:
+        content, media = image_synthesis.fix_shoes(jpeg(), "image/png", jpeg((64, 64)))
+    out = Image.open(io.BytesIO(content))
+    assert media == "image/jpeg" and out.size == (300, 400)
+    assert out.getpixel((150, 325))[0] < 40
+    assert "exact shoes" in call.call_args.args[0][-2]["text"]
+
+
+def test_tryon_runs_shoe_fix_only_with_a_shoe_photo(monkeypatch):
+    monkeypatch.setenv("FACE_FIX", "0")
+    monkeypatch.delenv("SHOE_FIX", raising=False)
+    with patch.object(image_synthesis, "crop_face", return_value=None), \
+            patch.object(image_synthesis, "_call_image_model", return_value=(b"img", "image/png")), \
+            patch.object(image_synthesis, "fix_shoes", return_value=(b"shod", "image/jpeg")) as fix:
+        assert image_synthesis.generate_virtual_tryon(jpeg(), "shoes: white boots; jeans", [b"S"])[0] == b"shod"
+        assert fix.call_args.args[2] == b"S"
+        image_synthesis.generate_virtual_tryon(jpeg(), "jeans; shoes: white boots", [b"J"])
+    assert fix.call_count == 1

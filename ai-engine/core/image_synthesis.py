@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from fastapi import HTTPException
 from PIL import Image
 
-from core.face_crop import crop_face, find_face, paste_face
+from core.face_crop import crop_face, find_face, find_feet, paste_face
 
 # ==========================================
 # Nano Banana 2 (Gemini image model) integration
@@ -42,7 +42,7 @@ POSES = {
         "standing with hands loosely clasped in front, gentle smile, looking straight at the camera",
     ],
     "men": [
-        "in a confident masculine fashion-model stance: feet shoulder-width apart, shoulders squared, one hand in a pocket, facing the camera",
+        "in a relaxed, confident masculine stance: feet about hip-width apart, shoulders squared, one hand in a pocket, facing the camera",
         "standing with body turned slightly to the side, adjusting a cuff or watch, face turned fully to the camera",
         "standing with both hands in pockets, weight on one leg, looking straight at the camera, street-style",
         "standing straight with arms crossed loosely, a calm half smile, strong but approachable",
@@ -166,8 +166,12 @@ def build_tryon_instruction(
         + copy_rules +
         "- The shoes must be exactly the listed shoes. Never swap them for other shoes, and never keep "
         "the shoes, socks or clothes the person wears in image 1.\n"
-        f"- Pose: the same person {pose}. Change only the pose of the arms, legs and head; both feet stay "
-        "fully visible on the ground.\n"
+        f"- Pose: the same person {pose}. A natural, comfortable pose a real person would hold: feet no wider "
+        "than the hips, never a wide or straddled stance, knees relaxed, both feet flat and fully visible on the "
+        "ground.\n"
+        "- Styling: dressed neatly, as by a professional stylist: collar and lapels lie flat, the coat or jacket "
+        "sits straight and evenly on both shoulders, buttons line up, shirt tucked or untucked as that item is "
+        "worn, trouser hems rest cleanly on the shoes, nothing twisted, bunched, wrinkled or hanging crooked.\n"
         "- Body: keep their real body exactly as in image 1. Same weight, belly, hips, chest, arm and leg thickness, "
         "shoulder width, height and leg length. If they are heavy-set, short, tall, broad or slim, it stays that "
         "way. Never slim them down, lengthen their legs, add muscle or change their proportions. The clothes adapt "
@@ -350,6 +354,9 @@ def generate_virtual_tryon(
     content, media_type = _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.25)
     if face is not None and os.getenv("FACE_FIX", "1") != "0":
         content, media_type = fix_face(content, media_type, face)
+    shoes_photo = next((garment_images[i] for i, p in enumerate(pieces) if _is_shoes(p) and i < len(garment_images)), None)
+    if shoes_photo is not None and os.getenv("SHOE_FIX", "1") != "0":
+        content, media_type = fix_shoes(content, media_type, shoes_photo)
     return content, media_type
 
 
@@ -398,6 +405,46 @@ def fix_face(content: bytes, media_type: str, reference_face: bytes) -> tuple[by
         return result.getvalue(), "image/jpeg"
     except Exception:
         logger.exception("Face fix failed; keeping the first picture")
+        return content, media_type
+
+
+SHOE_FIX_INSTRUCTION = (
+    "Image 1 is a close crop around the feet of a person in a fashion photo. Image 2 is a product photo of "
+    "the exact shoes they must wear.\n"
+    "Redraw only the shoes in image 1 so both feet wear exactly the pair in image 2: the same type, colour, "
+    "material, toe shape, sole colour and thickness, laces or straps, heel height, stitching and logo placement. "
+    "Copy image 2; do not invent or restyle anything.\n"
+    "Keep everything else in image 1 exactly as it is: the feet's position, angle and size, the trouser hems "
+    "(resting neatly on the shoes), the floor, shadows, lighting and framing. Photorealistic, sharp, no text."
+)
+
+
+def fix_shoes(content: bytes, media_type: str, shoes_photo: bytes) -> tuple[bytes, str]:
+    """Second pass for the shoes: the feet are small in a full-length shot, so the model
+    invents shoes. The feet area is cut out, enlarged, redrawn against the shoe photo
+    and blended back. Any problem returns the picture unchanged."""
+    try:
+        picture = Image.open(io.BytesIO(content)).convert("RGB")
+        box = find_feet(picture)
+        if box is None:
+            logger.info("Shoe fix skipped: no feet found in the result")
+            return content, media_type
+        crop = picture.crop(box).resize((FACE_FIX_SIZE, FACE_FIX_SIZE), Image.LANCZOS)
+        buffer = io.BytesIO()
+        crop.save(buffer, format="JPEG", quality=92)
+        parts = [
+            {"text": SHOE_FIX_INSTRUCTION},
+            {"text": "Image 1: the crop to fix."}, image_part(buffer.getvalue()),
+            {"text": "Image 2: the exact shoes."}, image_part(shoes_photo),
+        ]
+        fixed_bytes, _ = _call_image_model(parts, "try-on engine", aspect_ratio="1:1", temperature=0.2)
+        out = paste_face(picture, Image.open(io.BytesIO(fixed_bytes)), box, inset=(0.06, 0.08))
+        result = io.BytesIO()
+        out.save(result, format="JPEG", quality=92)
+        logger.info("Shoe fix applied (feet box %dpx)", box[2] - box[0])
+        return result.getvalue(), "image/jpeg"
+    except Exception:
+        logger.exception("Shoe fix failed; keeping the picture")
         return content, media_type
 
 

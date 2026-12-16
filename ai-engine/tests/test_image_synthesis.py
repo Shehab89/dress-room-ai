@@ -174,9 +174,9 @@ def test_tryon_pose_follows_gender_and_keeps_the_body():
     women = build_tryon_instruction("black dress", "woman", 0, "women")
     men = build_tryon_instruction("navy suit", "man", 0, "men")
     assert "feminine fashion-model pose" in women and "masculine" not in women
-    assert "masculine fashion-model stance" in men and "feminine" not in men
+    assert "masculine stance" in men and "feminine" not in men
     assert "shoulder width" in men and "Never slim them down" in men
-    assert "image 1 wins" in men and "both feet stay" in men
+    assert "image 1 wins" in men and "never a wide or straddled stance" in men and "professional stylist" in men
 
 
 def test_poses_keep_feet_visible():
