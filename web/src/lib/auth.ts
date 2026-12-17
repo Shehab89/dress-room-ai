@@ -100,6 +100,22 @@ export async function joinWaitlist(email: string, interest: "waitlist" | "premiu
     throw new AuthError("generic");
 }
 
+/** Take an email off the waitlist (GDPR: easy to leave). */
+export async function leaveWaitlist(email: string): Promise<void> {
+    const { error } = await sb().rpc("waitlist_unsubscribe", { p_email: email.trim().toLowerCase() });
+    if (error) throw new AuthError("generic");
+}
+
+/**
+ * Erase the signed-in account for good (GDPR right to erasure): the login,
+ * wardrobe, AI picture count, survey answers and any waitlist entry.
+ */
+export async function deleteAccount(): Promise<void> {
+    const { error } = await sb().rpc("delete_my_account");
+    if (error) throw new AuthError("generic");
+    await sb().auth.signOut({ scope: "local" });
+}
+
 // ---- Wardrobe saved to the account ------------------------------------------
 // Signed-in users keep their profile, clothes and plans in their account, so each
 // friend has their own wardrobe on any phone. Their own body photo is never uploaded.

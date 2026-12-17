@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Loader2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { accountsEnabled, AuthError, joinWaitlist } from "@/lib/auth";
@@ -39,6 +40,9 @@ export function WaitlistForm({ interest, dark = false }: { interest: "waitlist" 
                 </button>
             </div>
             {state === "error" && <p role="alert" className="text-sm text-red-500 text-center">{err}</p>}
+            <p className={`text-xs text-center max-w-md mx-auto ${dark ? "text-white/60" : "text-[#636E72]"}`}>
+                {t("waitlist.note")} <Link href="/privacy#unsubscribe" className="underline">{t("waitlist.leave")}</Link>
+            </p>
         </form>
     );
 }

@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ImagePlus, LogOut, MessageSquareHeart, Trash2, UserRound } from "lucide-react";
-import { accountsEnabled, signOut, useAccount } from "@/lib/auth";
+import { Download, ImagePlus, Loader2, LogOut, MessageSquareHeart, Trash2, UserRound, UserX } from "lucide-react";
+import { accountsEnabled, deleteAccount, signOut, useAccount } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 import { fileToDataUrl } from "@/lib/images";
 import { ageFrom, bmiOf, fullness, inferShape, usualSizes } from "@/lib/sizes";
@@ -13,7 +13,7 @@ import { Button, Card, buttonClass } from "@/components/ui-kit";
 import { SHAPES_FOR } from "@/lib/wardrobe";
 
 export default function MePage() {
-    const { t, profile, updateProfile, items, resetAll, lang, setLang } = useStore();
+    const { t, profile, updateProfile, items, events, resetAll, lang, setLang } = useStore();
     const account = useAccount();
     const suggested = inferShape(profile);
     const bmi = bmiOf(profile);
@@ -23,6 +23,30 @@ export default function MePage() {
     const fileRef = useRef<HTMLInputElement>(null);
     const faceRef = useRef<HTMLInputElement>(null);
     const [confirm, setConfirm] = useState(false);
+    const [confirmAccount, setConfirmAccount] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState(false);
+
+    // GDPR: a copy of everything the app keeps about you, as a JSON file.
+    const downloadData = () => {
+        const data = { exportedAt: new Date().toISOString(), account: account ?? null, profile, items, events };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = "dress-room-my-data.json"; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    const removeAccount = async () => {
+        if (!confirmAccount) { setConfirmAccount(true); return; }
+        setDeleting(true); setDeleteError(false);
+        try {
+            await deleteAccount();
+            resetAll();
+            window.location.href = "/";
+        } catch {
+            setDeleteError(true); setDeleting(false); setConfirmAccount(false);
+        }
+    };
 
     const thisYear = new Date().getFullYear();
     const age = ageFrom(profile.birthYear);
@@ -265,7 +289,18 @@ export default function MePage() {
                     }}>
                         <Trash2 className="w-4 h-4" />{confirm ? t("me.confirmDelete") : t("me.deleteAll")}
                     </Button>
+                    <Button variant="ghost" onClick={downloadData}><Download className="w-4 h-4" />{t("me.download")}</Button>
                 </div>
+                {account && (
+                    <div className="pt-3 border-t border-[#1A2E4C]/10 space-y-2">
+                        <p className="text-sm text-[#636E72]">{t("me.deleteAccountBody")}</p>
+                        <Button variant="outline" disabled={deleting} className={confirmAccount ? "!border-red-500 !text-red-600" : ""} onClick={removeAccount}>
+                            {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserX className="w-4 h-4" />}
+                            {confirmAccount ? t("me.confirmDeleteAccount") : t("me.deleteAccount")}
+                        </Button>
+                        {deleteError && <p role="alert" className="text-sm text-red-500">{t("auth.err.generic")}</p>}
+                    </div>
+                )}
             </Card>
         </div>
     );
