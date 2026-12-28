@@ -2,6 +2,7 @@ import base64
 import io
 import logging
 import os
+import time
 
 import requests
 from dotenv import load_dotenv
@@ -11,7 +12,7 @@ from PIL import Image
 from core.face_crop import crop_face, find_face, find_feet, paste_face
 
 # ==========================================
-# Nano Banana 2 (Gemini image model) integration
+# Nano Banana 3 (Gemini image model) integration
 # ==========================================
 # Calls the Gemini API's generateContent endpoint with the user's photo and an
 # editing instruction, and returns the edited image.
@@ -21,8 +22,13 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 GEMINI_API_BASE = os.getenv("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta")
-DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-image"  # "Nano Banana 2"
-DEFAULT_CLEAN_MODEL = "gemini-2.5-flash-image"  # cheaper, good enough for product photos
+DEFAULT_IMAGE_MODEL = "gemini-nano-banana-3"  # "Nano Banana 3"
+DEFAULT_CLEAN_MODEL = "gemini-nano-banana-3"
+# Used when the main model refuses the request or is down, so people still get a picture.
+DEFAULT_FALLBACK_MODEL = "gemini-3.1-flash-image"  # "Nano Banana 2"
+# The full-length shot is drawn at 2K: the face and shoes are small in it, and at 1K the
+# detail redrawn by the face and shoe passes was lost when pasted back.
+DEFAULT_TRYON_SIZE = "2K"
 TIMEOUT_SECONDS = float(os.getenv("TRYON_TIMEOUT_SECONDS", "90"))
 # One retry for transient failures (timeouts, connection resets, 500/502/503/504).
 MAX_ATTEMPTS = 2
@@ -188,8 +194,11 @@ def build_tryon_instruction(
 
 
 def _extract_image(payload: dict) -> tuple[bytes, str] | None:
+    """The first finished image. Thinking models may also return interim drafts, marked "thought"."""
     for candidate in payload.get("candidates") or []:
         for part in (candidate.get("content") or {}).get("parts") or []:
+            if part.get("thought"):
+                continue
             inline = part.get("inlineData") or part.get("inline_data")
             if inline and inline.get("data"):
                 mime = inline.get("mimeType") or inline.get("mime_type") or "image/png"
@@ -277,22 +286,48 @@ def post_gemini(model: str, body: dict, what: str) -> dict:
     raise HTTPException(status_code=502, detail=f"Could not reach the {what}.")
 
 
+def _takes_temperature(model: str) -> bool:
+    """Google deprecated temperature from Nano Banana 3 on; older models still use it."""
+    return "nano-banana-3" not in model
+
+
 def _call_image_model(
     parts: list[dict],
     what: str,
     aspect_ratio: str | None = None,
     temperature: float | None = None,
     model: str | None = None,
+    image_size: str | None = None,
 ) -> tuple[bytes, str]:
-    """Send parts to the Gemini image model and return the first image it answers with."""
+    """Send parts to the Gemini image model and return the first image it answers with.
+
+    If the model rejects the request or stays down (502), the previous model gets one go.
+    """
     model = model or os.getenv("GEMINI_IMAGE_MODEL", DEFAULT_IMAGE_MODEL)
-    config: dict = {"responseModalities": ["IMAGE"]}
-    if aspect_ratio:
-        config["imageConfig"] = {"aspectRatio": aspect_ratio}
-    if temperature is not None:
-        config["temperature"] = temperature
-    body = {"contents": [{"parts": parts}], "generationConfig": config}
-    payload = post_gemini(model, body, what)
+    fallback = os.getenv("GEMINI_FALLBACK_IMAGE_MODEL", DEFAULT_FALLBACK_MODEL)
+
+    def ask(name: str) -> dict:
+        config: dict = {"responseModalities": ["IMAGE"]}
+        image_config = {}
+        if aspect_ratio:
+            image_config["aspectRatio"] = aspect_ratio
+        if image_size:
+            image_config["imageSize"] = image_size
+        if image_config:
+            config["imageConfig"] = image_config
+        if temperature is not None and _takes_temperature(name):
+            config["temperature"] = temperature
+        return post_gemini(name, {"contents": [{"parts": parts}], "generationConfig": config}, what)
+
+    started = time.monotonic()
+    try:
+        payload = ask(model)
+    except HTTPException as exc:
+        if exc.status_code != 502 or not fallback or fallback == model:
+            raise
+        logger.warning("Image model %s failed; using %s", model, fallback)
+        model = fallback
+        payload = ask(model)
     image = _extract_image(payload)
     if image is None:
         # Usually a safety block: the model answers without an image.
@@ -303,6 +338,7 @@ def _call_image_model(
             status_code=422,
             detail=f"The {what} couldn't create an image from this photo. Try a different photo.",
         )
+    logger.info("%s image from %s in %.1f s", image_size or "1K", model, time.monotonic() - started)
     return image
 
 
@@ -350,14 +386,29 @@ def generate_virtual_tryon(
         len(pieces), len(garment_images), face is not None,
         next(("photo" if i < len(garment_images) else "text only" for i, p in enumerate(pieces) if _is_shoes(p)), "none"),
     )
-    # Lower temperature: copy the garments faithfully rather than invent.
-    content, media_type = _call_image_model(parts, "try-on engine", aspect_ratio="3:4", temperature=0.25)
+    # Lower temperature (older models only): copy the garments faithfully rather than invent.
+    size = os.getenv("TRYON_IMAGE_SIZE", DEFAULT_TRYON_SIZE)
+    content, media_type = _call_image_model(
+        parts, "try-on engine", aspect_ratio="3:4", temperature=0.25, image_size=size)
     if face is not None and os.getenv("FACE_FIX", "1") != "0":
         content, media_type = fix_face(content, media_type, face)
     shoes_photo = next((garment_images[i] for i, p in enumerate(pieces) if _is_shoes(p) and i < len(garment_images)), None)
     if shoes_photo is not None and os.getenv("SHOE_FIX", "1") != "0":
         content, media_type = fix_shoes(content, media_type, shoes_photo)
-    return content, media_type
+    return _as_jpeg(content, media_type)
+
+
+def _as_jpeg(content: bytes, media_type: str) -> tuple[bytes, str]:
+    """A 2K PNG is several MB, too heavy for phones; the fix passes already return JPEG."""
+    if media_type == "image/jpeg":
+        return content, media_type
+    try:
+        buffer = io.BytesIO()
+        Image.open(io.BytesIO(content)).convert("RGB").save(buffer, format="JPEG", quality=92)
+        return buffer.getvalue(), "image/jpeg"
+    except Exception:
+        logger.exception("Couldn't convert the picture to JPEG; sending it as it is")
+        return content, media_type
 
 
 FACE_FIX_SIZE = 1024
@@ -451,16 +502,8 @@ def fix_shoes(content: bytes, media_type: str, shoes_photo: bytes) -> tuple[byte
 def clean_product_photo(photo_bytes: bytes, description: str = "") -> tuple[bytes, str]:
     """Turn a phone photo of a garment (JPEG bytes) into a clean white-background product photo."""
     parts = [{"text": build_clean_photo_instruction(description)}, image_part(photo_bytes)]
-    # A product shot doesn't need the newest model: the cheaper one costs about half.
-    cheap = os.getenv("GEMINI_CLEAN_MODEL", DEFAULT_CLEAN_MODEL)
-    if cheap:
-        try:
-            return _call_image_model(parts, "photo clean-up", model=cheap)
-        except HTTPException as exc:
-            if exc.status_code != 502:
-                raise
-            logger.warning("Cheaper clean-up model %s failed; using the main image model", cheap)
-    return _call_image_model(parts, "photo clean-up")
+    model = os.getenv("GEMINI_CLEAN_MODEL", DEFAULT_CLEAN_MODEL)
+    return _call_image_model(parts, "photo clean-up", aspect_ratio="1:1", model=model or None)
 
 
 def generate_product_photo(description: str) -> tuple[bytes, str]:

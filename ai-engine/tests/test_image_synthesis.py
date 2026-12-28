@@ -23,6 +23,8 @@ def api_key(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.delenv("GEMINI_IMAGE_MODEL", raising=False)
     monkeypatch.delenv("GEMINI_CLEAN_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_IMAGE_MODEL", raising=False)
+    monkeypatch.delenv("TRYON_IMAGE_SIZE", raising=False)
 
 
 def image_payload(data=b"IMG", key="inlineData"):
@@ -39,7 +41,7 @@ def test_sends_json_with_key_and_image():
 
     url = post.call_args.args[0]
     kwargs = post.call_args.kwargs
-    assert url.endswith("/models/gemini-3.1-flash-image:generateContent")
+    assert url.endswith("/models/gemini-nano-banana-3:generateContent")
     assert kwargs["headers"]["x-goog-api-key"] == "test-key"
     parts = kwargs["json"]["contents"][0]["parts"]
     assert "a navy blazer" in parts[0]["text"]
@@ -61,8 +63,9 @@ def test_tryon_full_body_with_garment_photos_and_person():
     # Each garment image comes right after a label naming it.
     labels = [parts[i - 1]["text"] for i, p in enumerate(parts) if "inline_data" in p]
     assert labels == ["Image 1: the person.", "Image 2: the exact blue jeans to wear.", "Image 3: the exact white T-shirt to wear."]
-    assert body["generationConfig"]["temperature"] == 0.25
-    assert body["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4"}
+    # Nano Banana 3 no longer takes a temperature.
+    assert "temperature" not in body["generationConfig"]
+    assert body["generationConfig"]["imageConfig"] == {"aspectRatio": "3:4", "imageSize": "2K"}
 
 
 def test_accepts_snake_case_response():
@@ -156,18 +159,56 @@ def test_clean_photo_missing_key_names_feature(monkeypatch):
     assert err.value.status_code == 503 and "photo clean-up" in err.value.detail
 
 
-def test_clean_photo_uses_cheaper_model():
+def test_clean_photo_is_square_and_uses_the_clean_model(monkeypatch):
     with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload())) as post:
         assert clean_product_photo(b"JPEG", "red top")[0] == b"IMG"
-    assert "gemini-2.5-flash-image:generateContent" in post.call_args.args[0]
+        assert "gemini-nano-banana-3:generateContent" in post.call_args.args[0]
+        assert post.call_args.kwargs["json"]["generationConfig"]["imageConfig"] == {"aspectRatio": "1:1"}
+        monkeypatch.setenv("GEMINI_CLEAN_MODEL", "gemini-3.1-flash-lite-image")
+        clean_product_photo(b"JPEG")
+    assert "gemini-3.1-flash-lite-image:generateContent" in post.call_args.args[0]
 
 
-def test_clean_photo_falls_back_to_main_model_when_cheap_one_is_gone():
-    gone = fake_response(status=404, json_body={"error": "model not found"})
+@pytest.mark.parametrize("make", [lambda: generate_virtual_tryon(b"JPEG", "x"), lambda: clean_product_photo(b"JPEG")])
+def test_falls_back_to_the_previous_model_when_the_new_one_refuses(make):
+    refused = fake_response(status=400, json_body={"error": "unsupported"})
     ok = fake_response(json_body=image_payload())
-    with patch.object(image_synthesis.requests, "post", side_effect=[gone, ok]) as post:
-        assert clean_product_photo(b"JPEG")[0] == b"IMG"
+    with patch.object(image_synthesis.requests, "post", side_effect=[refused, ok]) as post:
+        assert make()[0] == b"IMG"
     assert "gemini-3.1-flash-image:generateContent" in post.call_args.args[0]
+
+
+def test_older_model_still_gets_a_low_temperature():
+    refused = fake_response(status=404, json_body={"error": "model not found"})
+    ok = fake_response(json_body=image_payload())
+    with patch.object(image_synthesis.requests, "post", side_effect=[refused, ok]) as post:
+        generate_virtual_tryon(b"JPEG", "x")
+    assert post.call_args.kwargs["json"]["generationConfig"]["temperature"] == 0.25
+
+
+def test_no_credit_does_not_try_the_fallback_model():
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(402)) as post:
+        with pytest.raises(HTTPException):
+            clean_product_photo(b"JPEG")
+    assert post.call_count == 1
+
+
+def test_interim_thinking_images_are_skipped():
+    payload = image_payload(b"FINAL")
+    draft = {"thought": True, "inlineData": {"mimeType": "image/png", "data": base64.b64encode(b"DRAFT").decode()}}
+    payload["candidates"][0]["content"]["parts"].insert(0, draft)
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=payload)):
+        assert clean_product_photo(b"JPEG")[0] == b"FINAL"
+
+
+def test_tryon_png_is_sent_to_the_phone_as_jpeg():
+    import io
+    from PIL import Image
+    buffer = io.BytesIO()
+    Image.new("RGB", (60, 80), "white").save(buffer, format="PNG")
+    with patch.object(image_synthesis.requests, "post", return_value=fake_response(json_body=image_payload(buffer.getvalue()))):
+        content, media_type = generate_virtual_tryon(b"JPEG", "x")
+    assert media_type == "image/jpeg" and Image.open(io.BytesIO(content)).format == "JPEG"
 
 
 def test_tryon_pose_follows_gender_and_keeps_the_body():
