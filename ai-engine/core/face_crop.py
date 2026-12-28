@@ -16,6 +16,19 @@ logger = logging.getLogger(__name__)
 _detector = None
 _lock = threading.Lock()
 FACE_SIZE = 512
+# The detectors work on tiny inputs anyway, and find positions relative to the picture:
+# giving them a 2K picture only costs memory.
+DETECT_SIDE = 1024
+
+
+def _for_detection(image: Image.Image) -> np.ndarray:
+    small = image.convert("RGB")
+    if max(small.size) > DETECT_SIDE:
+        small = small.resize(
+            (round(small.width * DETECT_SIDE / max(small.size)), round(small.height * DETECT_SIDE / max(small.size))),
+            Image.BILINEAR,
+        )
+    return np.array(small)
 
 
 def _get_detector():
@@ -47,7 +60,7 @@ def crop_face(photo_jpeg: bytes) -> bytes | None:
     try:
         image = Image.open(io.BytesIO(photo_jpeg)).convert("RGB")
         with _lock:
-            result = _get_detector().process(np.array(image))
+            result = _get_detector().process(_for_detection(image))
         if not result.detections:
             return None
         best = max(result.detections, key=lambda d: d.location_data.relative_bounding_box.width)
@@ -68,7 +81,7 @@ def find_face(image: Image.Image) -> tuple[int, int, int, int] | None:
     """Padded square box (left, top, right, bottom) around the largest face, or None."""
     try:
         with _lock:
-            result = _get_detector().process(np.array(image.convert("RGB")))
+            result = _get_detector().process(_for_detection(image))
         if not result.detections:
             return None
         best = max(result.detections, key=lambda d: d.location_data.relative_bounding_box.width)
@@ -119,13 +132,38 @@ def feet_box(width: int, height: int, points: list[tuple[float, float]]) -> tupl
     return (left, top, left + side, top + side) if side > 24 else None
 
 
+_feet_pose = None
+_feet_lock = threading.Lock()
+
+
+def _get_feet_pose():
+    """A lighter pose model than the body measurements use: no silhouette, far less memory."""
+    global _feet_pose
+    if _feet_pose is None:
+        import mediapipe as mp
+
+        _feet_pose = mp.solutions.pose.Pose(static_image_mode=True, model_complexity=1, min_detection_confidence=0.5)
+    return _feet_pose
+
+
+def release_models() -> None:
+    """Free the detectors when other work needs the memory; they reload in under a second."""
+    global _detector, _feet_pose
+    with _lock:
+        if _detector is not None:
+            _detector.close()
+            _detector = None
+    with _feet_lock:
+        if _feet_pose is not None:
+            _feet_pose.close()
+            _feet_pose = None
+
+
 def find_feet(image: Image.Image) -> tuple[int, int, int, int] | None:
     """Box around both feet in a full-length picture, or None."""
     try:
-        from core.mediapipe_utils import _get_pose, _pose_lock
-
-        with _pose_lock:
-            result = _get_pose().process(np.array(image.convert("RGB")))
+        with _feet_lock:
+            result = _get_feet_pose().process(_for_detection(image))
         if not result.pose_landmarks:
             return None
         lm = result.pose_landmarks.landmark

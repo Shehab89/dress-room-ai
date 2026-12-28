@@ -16,6 +16,9 @@ import numpy as np
 import requests
 from PIL import Image, ImageFilter
 
+from core.face_crop import release_models
+from core.memory import picture_work
+
 logger = logging.getLogger(__name__)
 
 MODEL_URL_BASE = "https://github.com/danielgatis/rembg/releases/download/v0.0.0"
@@ -105,6 +108,12 @@ def _mask(img: Image.Image) -> Image.Image:
 
 def tidy_photo(jpeg: bytes) -> bytes:
     """Return a JPEG of the item alone, centred on a plain light background."""
+    with picture_work():
+        release_models()
+        return _tidy_photo(jpeg)
+
+
+def _tidy_photo(jpeg: bytes) -> bytes:
     img = Image.open(io.BytesIO(jpeg)).convert("RGB")
     img.thumbnail((MAX_INPUT, MAX_INPUT), Image.LANCZOS)
     mask = _mask(img)

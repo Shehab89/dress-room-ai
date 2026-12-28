@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from PIL import Image
 
 from core.face_crop import crop_face, find_face, find_feet, paste_face
+from core.memory import picture_work
 
 # ==========================================
 # Nano Banana 3 (Gemini image model) integration
@@ -403,8 +404,9 @@ def _as_jpeg(content: bytes, media_type: str) -> tuple[bytes, str]:
     if media_type == "image/jpeg":
         return content, media_type
     try:
-        buffer = io.BytesIO()
-        Image.open(io.BytesIO(content)).convert("RGB").save(buffer, format="JPEG", quality=92)
+        with picture_work():
+            buffer = io.BytesIO()
+            Image.open(io.BytesIO(content)).convert("RGB").save(buffer, format="JPEG", quality=92)
         return buffer.getvalue(), "image/jpeg"
     except Exception:
         logger.exception("Couldn't convert the picture to JPEG; sending it as it is")
@@ -434,24 +436,28 @@ def fix_face(content: bytes, media_type: str, reference_face: bytes) -> tuple[by
     pasted back. Any problem returns the first picture unchanged.
     """
     try:
-        picture = Image.open(io.BytesIO(content)).convert("RGB")
-        box = find_face(picture)
-        if box is None:
-            logger.info("Face fix skipped: no face found in the result")
-            return content, media_type
-        crop = picture.crop(box).resize((FACE_FIX_SIZE, FACE_FIX_SIZE), Image.LANCZOS)
-        buffer = io.BytesIO()
-        crop.save(buffer, format="JPEG", quality=92)
+        with picture_work():
+            picture = Image.open(io.BytesIO(content)).convert("RGB")
+            box = find_face(picture)
+            if box is None:
+                logger.info("Face fix skipped: no face found in the result")
+                return content, media_type
+            crop = picture.crop(box).resize((FACE_FIX_SIZE, FACE_FIX_SIZE), Image.LANCZOS)
+            buffer = io.BytesIO()
+            crop.save(buffer, format="JPEG", quality=92)
+        del picture, crop  # only the compressed bytes are kept while Gemini works
         parts = [
             {"text": FACE_FIX_INSTRUCTION},
             {"text": "Image 1: the crop to fix."}, image_part(buffer.getvalue()),
             {"text": "Image 2: the person's real face."}, image_part(reference_face),
         ]
         fixed_bytes, _ = _call_image_model(parts, "try-on engine", aspect_ratio="1:1", temperature=0.2)
-        fixed = Image.open(io.BytesIO(fixed_bytes))
-        out = paste_face(picture, fixed, box)
-        result = io.BytesIO()
-        out.save(result, format="JPEG", quality=92)
+        with picture_work():
+            picture = Image.open(io.BytesIO(content)).convert("RGB")
+            fixed = Image.open(io.BytesIO(fixed_bytes))
+            out = paste_face(picture, fixed, box)
+            result = io.BytesIO()
+            out.save(result, format="JPEG", quality=92)
         logger.info("Face fix applied (face box %dpx)", box[2] - box[0])
         return result.getvalue(), "image/jpeg"
     except Exception:
@@ -475,23 +481,27 @@ def fix_shoes(content: bytes, media_type: str, shoes_photo: bytes) -> tuple[byte
     invents shoes. The feet area is cut out, enlarged, redrawn against the shoe photo
     and blended back. Any problem returns the picture unchanged."""
     try:
-        picture = Image.open(io.BytesIO(content)).convert("RGB")
-        box = find_feet(picture)
-        if box is None:
-            logger.info("Shoe fix skipped: no feet found in the result")
-            return content, media_type
-        crop = picture.crop(box).resize((FACE_FIX_SIZE, FACE_FIX_SIZE), Image.LANCZOS)
-        buffer = io.BytesIO()
-        crop.save(buffer, format="JPEG", quality=92)
+        with picture_work():
+            picture = Image.open(io.BytesIO(content)).convert("RGB")
+            box = find_feet(picture)
+            if box is None:
+                logger.info("Shoe fix skipped: no feet found in the result")
+                return content, media_type
+            crop = picture.crop(box).resize((FACE_FIX_SIZE, FACE_FIX_SIZE), Image.LANCZOS)
+            buffer = io.BytesIO()
+            crop.save(buffer, format="JPEG", quality=92)
+        del picture, crop  # only the compressed bytes are kept while Gemini works
         parts = [
             {"text": SHOE_FIX_INSTRUCTION},
             {"text": "Image 1: the crop to fix."}, image_part(buffer.getvalue()),
             {"text": "Image 2: the exact shoes."}, image_part(shoes_photo),
         ]
         fixed_bytes, _ = _call_image_model(parts, "try-on engine", aspect_ratio="1:1", temperature=0.2)
-        out = paste_face(picture, Image.open(io.BytesIO(fixed_bytes)), box, inset=(0.06, 0.08))
-        result = io.BytesIO()
-        out.save(result, format="JPEG", quality=92)
+        with picture_work():
+            picture = Image.open(io.BytesIO(content)).convert("RGB")
+            out = paste_face(picture, Image.open(io.BytesIO(fixed_bytes)), box, inset=(0.06, 0.08))
+            result = io.BytesIO()
+            out.save(result, format="JPEG", quality=92)
         logger.info("Shoe fix applied (feet box %dpx)", box[2] - box[0])
         return result.getvalue(), "image/jpeg"
     except Exception:

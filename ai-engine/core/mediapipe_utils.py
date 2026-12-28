@@ -4,6 +4,8 @@ import numpy as np
 from PIL import Image
 
 from core.body_shape import classify_body_shape, silhouette_width
+from core.face_crop import release_models
+from core.memory import picture_work
 
 # ==========================================
 # MediaPipe Pose Initialization
@@ -45,8 +47,16 @@ def extract_body_metrics(image: Image.Image) -> dict:
     image_np = np.array(image)
     height, width = image_np.shape[:2]
 
-    with _pose_lock:
-        results = _get_pose().process(image_np)
+    global _pose
+    with picture_work(), _pose_lock:
+        release_models()
+        try:
+            results = _get_pose().process(image_np)
+        finally:
+            # The heavy model takes ~150 MB and is used once per person: don't keep it loaded.
+            if _pose is not None:
+                _pose.close()
+                _pose = None
 
     if not results.pose_landmarks:
         return {"error": "No person detected. Use a well-lit, full-body photo facing the camera."}

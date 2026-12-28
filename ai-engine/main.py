@@ -5,9 +5,11 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from core.memory import limit_arenas
 from routes import biometrics, items, photos, tryon
 
 load_dotenv()
+limit_arenas()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
 app = FastAPI(
